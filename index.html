@@ -287,6 +287,14 @@
     <label title="Recommended: 2 (tested best on 5m and 15m). Higher = fewer, steadier signals; lower = more, earlier but noisier signals.">UT Key Value <input type="number" id="keyValue" value="2" step="0.5" min="0.5" onchange="saveUtSettings()" /></label>
     <label title="Recommended: 14. How many candles the ATR (volatility) is averaged over.">UT ATR Period <input type="number" id="atrPeriod" value="14" min="1" onchange="saveUtSettings()" /></label>
     <span class="sm" id="utReset"></span>
+    <label title="Which indicator triggers a row. UT Bot + IMBA lists UT Bot flips only when [IMBA] ALGO is on the same side. IMBA only lists fresh [IMBA] ALGO buy/sell signals (entry, stop and targets are worked out the same way).">Signal
+      <select id="signalMode" onchange="saveUtSettings()">
+        <option value="ut">UT Bot</option>
+        <option value="both">UT Bot + [IMBA] agree</option>
+        <option value="imba">[IMBA] ALGO only</option>
+      </select>
+    </label>
+    <label title="[IMBA] ALGO 'Sensitive' input, as on TradingView (default 18). The channel looks back sensitivity × 10 candles. Lower = more signals. IMBA's manual suggests 17–26 on 5m and 5–10 on 15m.">IMBA Sensitive <input type="number" id="imbaSens" value="18" min="1" max="50" step="1" style="width:70px" onchange="saveUtSettings()" /></label>
     <label>Min confirmations
       <select id="minConfirm" onchange="rescanIfShown()">
         <option value="5">5 of 8</option>
@@ -308,7 +316,7 @@
     <button class="primary" id="scanBtn" onclick="runScan()">Scan Now</button>
     <div class="toggles">
       <label class="check" title="Like a TradingView alert set to 'Once Per Bar Close'. Untick to include the candle that is still forming (it can repaint)."><input type="checkbox" id="confirmedOnly" checked /> Closed candles only (no repaint)</label>
-      <label class="check"><input type="checkbox" id="autoScan" onchange="toggleAutoScan()" /> Auto-scan <span id="autoLabel">every 60s</span></label>
+      <label class="check"><input type="checkbox" id="autoScan" onchange="toggleAutoScan(); if (this.checked) askNotify()" /> Auto-scan <span id="autoLabel">every 60s</span></label>
     </div>
   </div>
 
@@ -566,7 +574,7 @@
   const UT_DEFAULT = { keyValue: "2", atrPeriod: "14" };
   function saveUtSettings() {
     const kv = document.getElementById("keyValue").value, ap = document.getElementById("atrPeriod").value;
-    localStorage.setItem("utSettings", JSON.stringify({ keyValue: kv, atrPeriod: ap }));
+    localStorage.setItem("utSettings", JSON.stringify({ keyValue: kv, atrPeriod: ap, signal: document.getElementById("signalMode").value, sens: document.getElementById("imbaSens").value }));
     const custom = kv !== UT_DEFAULT.keyValue || ap !== UT_DEFAULT.atrPeriod;
     document.getElementById("utReset").innerHTML = custom
       ? `<a href="#" onclick="resetUtSettings();return false;" title="Go back to the tested defaults: Key Value 2, ATR Period 14">↺ Reset to recommended (2 / 14)</a>`
@@ -635,6 +643,8 @@
       minConfirm: document.getElementById("minConfirm").value,
       lookback: document.getElementById("lookback").value,
       minTurnover: document.getElementById("minTurnover").value,
+      signal: document.getElementById("signalMode").value,
+      sens: document.getElementById("imbaSens").value,
     });
     if (!document.getElementById("confirmedOnly").checked) params.set("live", "1");
     currentTf = params.get("interval");
@@ -665,7 +675,10 @@
       signals.sort((a, b) => b.score - a.score || a.barsAgo - b.barsAgo || b.volumeRatio - a.volumeRatio);
       const keyOf = (s) => `${s.symbol}:${s.side}:${s.signalTime}`;
       const fresh = signals.filter((s) => !seen.has(keyOf(s)));
-      if (seen.size && fresh.length) beep();
+      if (seen.size && fresh.length) {
+        beep();
+        try { if (window.Notification && Notification.permission === "granted") new Notification(`🚦 ${fresh.length} new signal${fresh.length > 1 ? "s" : ""} on ${params.get("interval")}`, { body: fresh.slice(0, 8).map((s) => `${s.side} ${s.symbol} @ ₹${fmt(s.entry)}`).join("\n") }); } catch {}
+      }
       signals.forEach((s) => seen.add(keyOf(s)));
       lastSignals = signals;
       scannedOnce = true;
@@ -750,10 +763,18 @@
   }
 
   // Higher-timeframe and breakout-retest badges.
+  // [IMBA] ALGO side on the scanned timeframe (and the UT Bot side when IMBA triggered the row).
+  function imbaBadge(s) {
+    const im = s.imba;
+    if (!im?.side) return `<div><span class="newsbadge" title="Not enough candles for the [IMBA] ALGO channel on this timeframe">IMBA —</span></div>`;
+    const ok = im.side === s.side, age = im.barsAgo == null ? "" : im.barsAgo === 0 ? " · new" : ` · ${im.barsAgo} ago`;
+    const tip = `[IMBA] ALGO is ${im.side} on this timeframe${im.time ? `, signalled ${ist(im.time, true)}` : ""}`;
+    return `<div><span class="newsbadge ${ok ? "agree" : "clash"}" title="${esc(tip)}">IMBA ${esc(im.side)}${esc(age)}</span></div>`;
+  }
   function htfBadge(h, side) {
     if (!h) return "";
     const ok = h.ut === side && h.supertrend === side;
-    const tip = `${h.tf}: UT Bot ${h.ut || "?"}, Supertrend ${h.supertrend || "?"}`;
+    const tip = `${h.tf}: UT Bot ${h.ut || "?"}, Supertrend ${h.supertrend || "?"}, [IMBA] ${h.imba || "?"}`;
     return `<div><span class="newsbadge ${ok ? "agree" : "clash"}" title="${esc(tip)}">${esc(h.tf)} ${ok ? "✓ agrees" : h.ut === side || h.supertrend === side ? "~ mixed" : "✗ against"}</span></div>`;
   }
   function retestBadge(r) {
@@ -814,7 +835,7 @@
       const time = INTRADAY(currentTf) ? ist(s.signalTime, true) : new Date(s.signalTime * 1000).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric" });
       return `<tr>
         <td><strong>${esc(s.symbol)}</strong><div class="name" title="${esc(info.name)}">${esc(info.name)}${info.industry ? " · " + esc(info.industry) : ""}</div>${newsBadge(s)}${chartLinks(s.symbol, currentTf, newsButton(s.symbol))}</td>
-        <td><span class="badge ${s.side}">${s.side}</span>${s.barsAgo ? `<div class="name">${s.barsAgo} bar${s.barsAgo > 1 ? "s" : ""} ago</div>` : `<div class="name">new</div>`}${htfBadge(s.htf, s.side)}${retestBadge(s.retest)}</td>
+        <td><span class="badge ${s.side}">${s.side}</span>${s.barsAgo ? `<div class="name">${s.barsAgo} bar${s.barsAgo > 1 ? "s" : ""} ago</div>` : `<div class="name">new</div>`}${imbaBadge(s)}${htfBadge(s.htf, s.side)}${retestBadge(s.retest)}</td>
         <td class="num ${changed ? "flash" : ""}"><span class="ltp">${fmt(q.ltp)}</span>
           <div class="sm"><span class="${q.changePct >= 0 ? "up" : "down"}">${q.changePct >= 0 ? "▲" : "▼"} ${fmt(Math.abs(q.changePct ?? 0))}%</span> today</div>
           ${pnl != null ? `<div class="sm">vs entry: <span class="${pnl >= 0 ? "up" : "down"}">${pnl >= 0 ? "+" : ""}${fmt(pnl)}%</span></div>` : ""}</td>
@@ -1426,6 +1447,8 @@
     try { saved = JSON.parse(localStorage.getItem("utSettings")) || {}; } catch {}
     document.getElementById("keyValue").value = saved.keyValue || UT_DEFAULT.keyValue;
     document.getElementById("atrPeriod").value = saved.atrPeriod || UT_DEFAULT.atrPeriod;
+    if (saved.signal) document.getElementById("signalMode").value = saved.signal;
+    if (saved.sens) document.getElementById("imbaSens").value = saved.sens;
     saveUtSettings();
   })();
 
