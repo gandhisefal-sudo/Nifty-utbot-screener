@@ -209,6 +209,20 @@
     table.chain td.oi { background-repeat: no-repeat; background-size: var(--w, 0%) 100%; }
     table.chain td.oi.c { background-image: linear-gradient(#46121f, #46121f); background-position: right; }
     table.chain td.oi.p { background-image: linear-gradient(#0f3a24, #0f3a24); background-position: left; }
+    .mtf-tfs { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+    .mtf-tfs label { border: 1px solid var(--line); border-radius: 4px; padding: 3px 6px; cursor: pointer; }
+    .mtf-tfs label:has(input:checked) { border-color: var(--accent); color: var(--accent); }
+    .mtf-tfs input { display: none; }
+    table.mtf td, table.mtf th { padding: 6px 8px; font-size: 12px; }
+    table.mtf td.c { text-align: center; }
+    .sig { display: inline-block; min-width: 92px; padding: 2px 5px; border-radius: 4px; font-weight: 700; font-size: 11px; margin: 1px 0; }
+    .sig small { font-weight: 400; opacity: .8; }
+    .sig.fresh { outline: 2px solid #fbbf24; }
+    .sig.none { color: var(--muted); border: 1px dashed var(--line); }
+    .mtf-bias { font-weight: 800; }
+    .mtf-log { max-height: 160px; overflow: auto; font-size: 12px; margin-bottom: 8px; }
+    .mtf-log div { padding: 4px 6px; border-left: 3px solid var(--line); margin-bottom: 3px; background: var(--bg); }
+    .mtf-log div.b { border-left-color: var(--buy); } .mtf-log div.s { border-left-color: var(--sell); }
   </style>
 </head>
 <body>
@@ -325,6 +339,33 @@
       <div id="kdResult"></div>
     </form>
   </dialog>
+
+  <details class="newsbox" id="mtfBox" open ontoggle="if (this.open && !mtfData) loadMtf()">
+    <summary>🚦 Multi-timeframe signals: live UT Bot + [IMBA] ALGO buy / sell alerts <span class="sm" id="mtfMeta"></span></summary>
+    <div class="newsbar">
+      <label title="Comma-separated NSE symbols or F&amp;O indices (NIFTY, BANKNIFTY, FINNIFTY, MIDCPNIFTY), up to 50.">Watchlist <input id="mtfSyms" style="width:320px" onchange="saveMtf(true)" /></label>
+      <button onclick="mtfAdd('NIFTY,BANKNIFTY,FINNIFTY,MIDCPNIFTY')">+ Indices</button>
+      <button onclick="mtfAddNifty50()" title="Add all 50 Nifty stocks (takes a little longer to refresh)">+ Nifty 50</button>
+      <span>Timeframes <span class="mtf-tfs" id="mtfTfs"></span></span>
+      <label title="[IMBA] ALGO 'Sensitive' input, as on TradingView. The channel looks back sensitivity × 10 candles (18 → 180). Lower = more signals. The IMBA manual suggests 17–26 on 5m and 5–10 on 15m.">IMBA sensitivity <input type="number" id="mtfSens" value="18" min="1" max="50" step="1" style="width:64px" onchange="saveMtf(true)" /></label>
+      <label title="Live: uses the candle that is still forming, so a signal shows the moment it happens (it can disappear if the candle closes back). Untick to use closed candles only, like a TradingView alert set to 'Once Per Bar Close'."><input type="checkbox" id="mtfLive" checked onchange="saveMtf(true)" /> Live (forming candle)</label>
+      <label>Alert on <select id="mtfAlertOn" onchange="saveMtf()">
+        <option value="any">Any UT Bot or IMBA signal</option>
+        <option value="ut">UT Bot signals only</option>
+        <option value="imba">IMBA signals only</option>
+        <option value="both" selected>UT Bot + IMBA agree on a timeframe</option>
+        <option value="aligned">UT Bot aligned on every timeframe</option>
+      </select></label>
+      <label><input type="checkbox" id="mtfOnlyAligned" onchange="renderMtf()" /> Show only all-aligned</label>
+      <label title="Re-checks every 30 seconds while the market is open, even when this tab is in the background."><input type="checkbox" id="mtfAuto" checked onchange="saveMtf()" /> Auto-refresh 30s</label>
+      <label title="Beep and show a browser notification on every new signal."><input type="checkbox" id="mtfAlert" checked onchange="saveMtf(); if (this.checked) askNotify()" /> 🔔 Alerts</label>
+      <button class="primary" onclick="loadMtf()">Refresh</button>
+    </div>
+    <div class="mtf-log" id="mtfLog"></div>
+    <div id="mtfOut"><div class="sm">Open this panel to load multi-timeframe signals.</div></div>
+    <div class="sm" style="margin-top:8px;line-height:1.6"><b>How it works:</b> each cell shows the current <b>UT Bot</b> side (with the Key Value and ATR Period set in the scanner above) and the current <b>[IMBA] ALGO</b> side for that timeframe, with how many candles ago it flipped. A yellow outline means it flipped on the latest candle or the one before. <b>[IMBA] ALGO</b> draws a Fibonacci channel from the highest high and lowest low of the last <i>sensitivity × 10</i> candles: it turns <b class="up">BUY</b> when a candle closes at or above the 0.236 level (near the top of the channel, above the 0.5 trend line) and <b class="down">SELL</b> when it closes at or below the 0.786 level. <b>Bias</b> counts how many of the selected timeframes have UT Bot on each side. Alerts fire only for signals that are new since the page loaded.
+      With <b>Live</b> on, signals come from the forming candle and can repaint before it closes. Untick it for closed-candle signals only. Prices come from Yahoo Finance and can lag the exchange by up to a minute, so values may differ slightly from your TradingView chart. This is a rule-based tool, not investment advice.</div>
+  </details>
 
   <details class="newsbox" id="otBox" open ontoggle="if (this.open && !otData) loadOt()">
     <summary>🎯 Options trigger: live CE / PE buy signals with early exit, for any F&amp;O stock or index <span class="sm" id="otMeta"></span></summary>
@@ -1803,6 +1844,131 @@
       out.innerHTML = `<span class="up">✓ Order placed: ${esc(r.side)} ${r.quantity} ${esc(r.tradingsymbol)} @ ₹${foNum(r.price)} (order ${esc(r.orderId)}). Check its status in <a href="https://kite.zerodha.com/orders" target="_blank" rel="noopener">Kite orders</a>; a limit order fills only at your price or better.</span>`;
       setTimeout(() => kiteRefresh().then(() => otData && renderOt()), 2500);
     } catch (e) { out.innerHTML = `<span class="warn">Couldn't reach the server: ${esc(e.message)}</span>`; btn.disabled = false; }
+  }
+
+  // ---- Multi-timeframe signals: UT Bot + [IMBA] ALGO ----
+  const MTF_TFS = ["1m", "3m", "5m", "15m", "30m", "1h", "4h", "1d"];
+  let mtfData = null, mtfLoading = false, mtfSeeded = false;
+  const mtfPrev = new Map();
+  (function initMtf() {
+    const saved = JSON.parse(localStorage.getItem("mtfSignals") || "{}");
+    document.getElementById("mtfSyms").value = saved.syms || "NIFTY,BANKNIFTY,RELIANCE,HDFCBANK,ICICIBANK,INFY";
+    if (saved.sens) document.getElementById("mtfSens").value = saved.sens;
+    if (saved.alertOn) document.getElementById("mtfAlertOn").value = saved.alertOn;
+    if (saved.live === false) document.getElementById("mtfLive").checked = false;
+    if (saved.auto === false) document.getElementById("mtfAuto").checked = false;
+    if (saved.alert === false) document.getElementById("mtfAlert").checked = false;
+    const on = new Set(saved.tfs || ["5m", "15m", "1h"]);
+    document.getElementById("mtfTfs").innerHTML = MTF_TFS.map((t) => `<label><input type="checkbox" value="${t}" ${on.has(t) ? "checked" : ""} onchange="saveMtf(true)" />${t}</label>`).join("");
+    if (document.getElementById("mtfBox").open) setTimeout(loadMtf, 300);
+    setInterval(() => { if (document.getElementById("mtfAuto").checked && marketOpen()) loadMtf(); }, 30000);
+  })();
+  const mtfSymbols = () => [...new Set(document.getElementById("mtfSyms").value.toUpperCase().split(/[\s,]+/).filter((x) => /^[A-Z0-9&\-]{1,20}$/.test(x)))].slice(0, 50);
+  const mtfTfs = () => [...document.querySelectorAll("#mtfTfs input:checked")].map((x) => x.value);
+  function saveMtf(reload) {
+    localStorage.setItem("mtfSignals", JSON.stringify({
+      syms: document.getElementById("mtfSyms").value, tfs: mtfTfs(), sens: document.getElementById("mtfSens").value,
+      alertOn: document.getElementById("mtfAlertOn").value, live: document.getElementById("mtfLive").checked,
+      auto: document.getElementById("mtfAuto").checked, alert: document.getElementById("mtfAlert").checked,
+    }));
+    if (reload) { mtfSeeded = false; mtfPrev.clear(); mtfData = null; loadMtf(); }
+  }
+  function mtfAdd(list) {
+    document.getElementById("mtfSyms").value = [...new Set([...mtfSymbols(), ...list.split(",")])].slice(0, 50).join(",");
+    saveMtf(true);
+  }
+  async function mtfAddNifty50() {
+    try { const r = await (await fetch("/api/universe?index=nifty50")).json(); mtfAdd(r.stocks.map((s) => s.symbol).join(",")); }
+    catch { alert("Couldn't load the Nifty 50 list. Try again in a minute."); }
+  }
+
+  async function loadMtf() {
+    if (mtfLoading) return;
+    const syms = mtfSymbols(), tfs = mtfTfs(), out = document.getElementById("mtfOut");
+    if (!syms.length || !tfs.length) { out.innerHTML = `<div class="sm">Add at least one symbol and pick at least one timeframe.</div>`; return; }
+    mtfLoading = true;
+    if (!mtfData) out.innerHTML = `<div class="sm">Checking ${syms.length} symbols on ${tfs.join(", ")}…</div>`;
+    const base = new URLSearchParams({ tfs: tfs.join(","), sens: document.getElementById("mtfSens").value, keyValue: document.getElementById("keyValue").value, atrPeriod: document.getElementById("atrPeriod").value });
+    if (document.getElementById("mtfLive").checked) base.set("live", "1");
+    const per = tfs.length > 4 ? 3 : 5, batches = [];
+    for (let i = 0; i < syms.length; i += per) batches.push(syms.slice(i, i + per));
+    const results = {};
+    let next = 0;
+    await Promise.all([0, 1, 2].map(async () => {
+      while (next < batches.length) {
+        const q = new URLSearchParams(base); q.set("symbols", batches[next++].join(","));
+        try { Object.assign(results, (await (await fetch(`/api/mtf?${q}`, { cache: "no-store" })).json()).results || {}); } catch {}
+      }
+    }));
+    mtfData = { at: new Date(), syms, tfs, results };
+    mtfLoading = false;
+    mtfCheckAlerts();
+    renderMtf();
+  }
+
+  function mtfBias(row, tfs) {
+    let b = 0, s = 0;
+    for (const t of tfs) { const x = row?.tf?.[t]?.ut?.side; if (x === "BUY") b++; else if (x === "SELL") s++; }
+    return { b, s, aligned: b === tfs.length ? "BUY" : s === tfs.length ? "SELL" : null };
+  }
+
+  function mtfCheckAlerts() {
+    const mode = document.getElementById("mtfAlertOn").value, events = [];
+    const { results, tfs } = mtfData;
+    for (const [sym, row] of Object.entries(results)) {
+      for (const t of tfs) {
+        const c = row.tf?.[t];
+        if (!c || c.error) continue;
+        const u = c.ut?.side ? `${c.ut.side}@${c.ut.time}` : null, i = c.imba?.side ? `${c.imba.side}@${c.imba.time}` : null;
+        const pu = mtfPrev.get(`${sym}|${t}|ut`), pi = mtfPrev.get(`${sym}|${t}|imba`);
+        const newU = mtfSeeded && u && u !== pu, newI = mtfSeeded && i && i !== pi;
+        if (u) mtfPrev.set(`${sym}|${t}|ut`, u);
+        if (i) mtfPrev.set(`${sym}|${t}|imba`, i);
+        if ((mode === "any" || mode === "ut") && newU) events.push({ sym, side: c.ut.side, text: `UT Bot ${c.ut.side} on ${t}`, c, t });
+        if ((mode === "any" || mode === "imba") && newI) events.push({ sym, side: c.imba.side, text: `[IMBA] ${c.imba.side} on ${t}`, c, t });
+        if (mode === "both" && (newU || newI) && c.ut?.side && c.ut.side === c.imba?.side) events.push({ sym, side: c.ut.side, text: `UT Bot + IMBA ${c.ut.side} on ${t}`, c, t });
+      }
+      const al = mtfBias(row, tfs).aligned, key = `${sym}|aligned`, prev = mtfPrev.get(key);
+      if (mode === "aligned" && mtfSeeded && al && al !== prev) events.push({ sym, side: al, text: `UT Bot ${al} on all ${tfs.join(" / ")}`, c: row.tf[tfs[0]], t: tfs[0] });
+      mtfPrev.set(key, al || "");
+    }
+    mtfSeeded = true;
+    if (!events.length) return;
+    const log = document.getElementById("mtfLog");
+    const now = new Date().toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    log.innerHTML = events.map((e) => `<div class="${e.side === "BUY" ? "b" : "s"}">${now} · <b>${esc(e.sym)}</b> ${esc(e.text)} at ₹${fmt(e.c?.close)}${e.c?.forming ? " <span class='sm'>(forming candle)</span>" : ""} · <a class="lnk tv" href="${tvUrl(e.sym, e.t)}" target="_blank" rel="noopener">TradingView ↗</a></div>`).join("") + log.innerHTML;
+    if (document.getElementById("mtfAlert").checked) {
+      beep();
+      try { if (window.Notification && Notification.permission === "granted") new Notification(`🚦 ${events.length} new signal${events.length > 1 ? "s" : ""}`, { body: events.slice(0, 6).map((e) => `${e.sym}: ${e.text}`).join("\n") }); } catch {}
+    }
+  }
+
+  function mtfCell(x, label) {
+    if (!x || x.error || !x.side) return `<span class="sig none" title="${esc(x?.error || "No signal yet")}">${label} —</span>`;
+    const age = x.barsAgo == null ? "" : x.barsAgo === 0 ? "now" : `${x.barsAgo} ago`;
+    const tip = label === "IMBA" ? `Trend line ₹${fmt(x.trend)} · 0.236 ₹${fmt(x.fib236)} · 0.786 ₹${fmt(x.fib786)}` : `Trailing stop ₹${fmt(x.stop)}`;
+    return `<span class="sig ${x.side}${x.barsAgo != null && x.barsAgo <= 1 ? " fresh" : ""}" title="${esc(tip)}${x.time ? " · flipped " + esc(ist(x.time, true)) : ""}">${label} ${x.side} <small>${age}</small></span>`;
+  }
+
+  function renderMtf() {
+    if (!mtfData) return;
+    const { results, syms, tfs, at } = mtfData, onlyAligned = document.getElementById("mtfOnlyAligned").checked;
+    document.getElementById("mtfMeta").textContent = `· updated ${at.toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", second: "2-digit" })}${marketOpen() ? "" : " · market closed"}`;
+    const rows = syms.map((sym) => {
+      const row = results[sym];
+      if (!row) return `<tr><td><b>${esc(sym)}</b></td><td colspan="${tfs.length + 2}" class="sm">No data. Check the symbol.</td></tr>`;
+      const bias = mtfBias(row, tfs);
+      if (onlyAligned && !bias.aligned) return "";
+      const q = row.quote || {};
+      const chg = q.changePct == null ? "" : `<div class="sm ${q.changePct >= 0 ? "up" : "down"}">${q.changePct >= 0 ? "+" : ""}${q.changePct.toFixed(2)}%</div>`;
+      const biasTxt = bias.aligned ? `<span class="mtf-bias ${bias.aligned === "BUY" ? "up" : "down"}">ALL ${bias.aligned}</span>` : `<span class="up">${bias.b}↑</span> / <span class="down">${bias.s}↓</span>`;
+      return `<tr><td><b>${esc(sym)}</b>${chartLinks(sym, tfs[0])}</td><td>₹${fmt(q.ltp)}${chg}</td>
+        ${tfs.map((t) => { const c = row.tf?.[t]; return `<td class="c">${c?.error ? `<span class="sm">${esc(c.error)}</span>` : `${mtfCell(c?.ut, "UT")}<br>${mtfCell(c?.imba, "IMBA")}`}</td>`; }).join("")}
+        <td class="c">${biasTxt}</td></tr>`;
+    }).join("");
+    document.getElementById("mtfOut").innerHTML = `<div class="table-wrap" style="max-height:640px;overflow:auto"><table class="mtf">
+      <thead><tr><th>Symbol</th><th>LTP</th>${tfs.map((t) => `<th class="c">${t}</th>`).join("")}<th class="c">UT Bias</th></tr></thead>
+      <tbody>${rows || `<tr><td colspan="${tfs.length + 3}" class="empty">No symbol has UT Bot aligned on every timeframe right now.</td></tr>`}</tbody></table></div>`;
   }
 
   // ---- Options trigger: live CE / PE buys with early exit ----
