@@ -1,5 +1,5 @@
 import { getSession, summaryRow, chainDetail } from "../../lib/nse-fo.mjs";
-import { sparkMany } from "../../lib/yahoo.mjs";
+import { sparkMany, dayPrevClose } from "../../lib/yahoo.mjs";
 
 // GET /api/fo                      -> every F&O stock and index: near-month future, OI buildup, PCR, max pain, IV
 // GET /api/fo?symbol=NIFTY&expiry= -> option chain for one underlying + all its futures contracts
@@ -30,7 +30,7 @@ async function liveSpot(rows) {
   let asOf = 0;
   const out = {};
   for (const [sym, m] of Object.entries(metas)) {
-    const ltp = m.regularMarketPrice, prev = m.chartPreviousClose ?? m.previousClose;
+    const ltp = m.regularMarketPrice, prev = dayPrevClose(m);
     if (!ltp) continue;
     out[sym] = { ltp: r2(ltp), chg: prev ? r2(((ltp - prev) / prev) * 100) : null, pts: prev ? r2(ltp - prev) : null };
     asOf = Math.max(asOf, (m.regularMarketTime || 0) * 1000);

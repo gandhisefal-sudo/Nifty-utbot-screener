@@ -1,5 +1,6 @@
 import { NSE_LISTS } from "../../lib/nse-lists.mjs";
 import { splitCsvLine } from "../../lib/nse-daily.mjs";
+import { dayPrevClose } from "../../lib/yahoo.mjs";
 
 // GET /api/indices?period=1d|1w|1m
 // NSE index heatmap: the main indices (Nifty 50, Bank Nifty) plus every NSE sectoral/thematic
@@ -97,7 +98,8 @@ async function quotes(tickers, range) {
           const data = await res.json();
           for (const r of data.spark?.result || []) {
             const resp = r.response?.[0], m = resp?.meta;
-            const prev = m?.chartPreviousClose ?? m?.previousClose;
+            // 1d: derive yesterday's close from the day change (chartPreviousClose is stale for some indices).
+            const prev = range === "1d" ? dayPrevClose(m) : m?.chartPreviousClose ?? m?.previousClose;
             // Some index tickers only carry today's bar on Yahoo, so their multi-day change would
             // really be a 1-day change; skip those for 1w / 1m.
             if (range !== "1d" && (resp?.timestamp?.length || 0) < 2) continue;
@@ -167,7 +169,7 @@ export default async (req) => {
       asOf: latest ? new Date(latest * 1000).toISOString() : null,
       main, sectors,
     }, {
-      headers: { "Cache-Control": "no-store", "Netlify-CDN-Cache-Control": `public, max-age=${period === "1d" ? 10 : 900}, stale-while-revalidate=${period === "1d" ? 5 : 60}` },
+      headers: { "Cache-Control": "no-store", "Netlify-CDN-Cache-Control": `public, max-age=${period === "1d" ? 4 : 900}, stale-while-revalidate=${period === "1d" ? 2 : 60}` },
     });
   } catch {
     return Response.json({ error: "Couldn't load NSE index data right now. Try again in a minute." }, { status: 502 });

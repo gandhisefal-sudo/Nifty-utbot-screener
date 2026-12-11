@@ -351,10 +351,19 @@
   <details class="newsbox" id="mtfBox" open ontoggle="if (this.open && !mtfData) loadMtf()">
     <summary>🚦 Multi-timeframe signals: live UT Bot + [IMBA] ALGO buy / sell alerts <span class="sm" id="mtfMeta"></span></summary>
     <div class="newsbar">
-      <label title="Comma-separated NSE symbols or F&amp;O indices (NIFTY, BANKNIFTY, FINNIFTY, MIDCPNIFTY), up to 50.">Watchlist <input id="mtfSyms" style="width:320px" onchange="saveMtf(true)" /></label>
+      <label title="Type a company name or NSE symbol: any stock listed on NSE, or an F&amp;O index. Pick it from the list (or press Enter) to add it to the watchlist.">Add stock
+        <span class="ac"><input type="text" id="mtfFind" style="width:230px" placeholder="Company name or symbol, e.g. Suzlon" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="mtfFindList" aria-expanded="false"
+          onfocus="loadSymbolList()" oninput="mtfSuggest()" onkeydown="mtfFindKey(event)" onblur="setTimeout(mtfHideSuggest, 150)" />
+          <div class="ac-list" id="mtfFindList" role="listbox" hidden></div></span></label>
+      <label title="Comma-separated NSE symbols or F&amp;O indices (NIFTY, BANKNIFTY, FINNIFTY, MIDCPNIFTY), up to 100. Any NSE stock works.">Watchlist <input id="mtfSyms" style="width:320px" onchange="saveMtf(true)" /></label>
       <button onclick="mtfAdd('NIFTY,BANKNIFTY,FINNIFTY,MIDCPNIFTY')">+ Indices</button>
-      <button onclick="mtfAddNifty50()" title="Add all 50 Nifty stocks (takes a little longer to refresh)">+ Nifty 50</button>
+      <button onclick="mtfAddList('nifty50')" title="Add all 50 Nifty stocks (takes a little longer to refresh)">+ Nifty 50</button>
+      <button onclick="mtfAddList('next50')" title="Add the Nifty Next 50 stocks (Nifty 100 minus Nifty 50)">+ Next 50</button>
+      <button onclick="mtfClear()" title="Empty the watchlist">Clear</button>
       <span>Timeframes <span class="mtf-tfs" id="mtfTfs"></span></span>
+      <label title="Must equal the Key Value in your TradingView UT Bot Alerts indicator. TradingView's default is 1. Different values give different signals.">UT Key <input type="number" id="mtfKey" value="1" step="0.5" min="0.1" max="10" style="width:58px" onchange="saveMtf(true)" /></label>
+      <label title="Must equal the ATR Period in your TradingView UT Bot Alerts indicator. TradingView's default is 10.">UT ATR <input type="number" id="mtfAtr" value="10" min="1" max="100" style="width:58px" onchange="saveMtf(true)" /></label>
+      <button onclick="mtfSwing()" title="Swing setup: 4h first, then 1 day, on closed candles only (signals that no longer change, like TradingView alerts set to Once Per Bar Close)">🧭 Swing: 4h + 1d</button>
       <label title="[IMBA] ALGO 'Sensitive' input, as on TradingView. The channel looks back sensitivity × 10 candles (18 → 180). Lower = more signals. The IMBA manual suggests 17–26 on 5m and 5–10 on 15m.">IMBA sensitivity <input type="number" id="mtfSens" value="18" min="1" max="50" step="1" style="width:64px" onchange="saveMtf(true)" /></label>
       <label title="Live: uses the candle that is still forming, so a signal shows the moment it happens (it can disappear if the candle closes back). Untick to use closed candles only, like a TradingView alert set to 'Once Per Bar Close'."><input type="checkbox" id="mtfLive" checked onchange="saveMtf(true)" /> Live (forming candle)</label>
       <label>Alert on <select id="mtfAlertOn" onchange="saveMtf()">
@@ -371,8 +380,8 @@
     </div>
     <div class="mtf-log" id="mtfLog"></div>
     <div id="mtfOut"><div class="sm">Open this panel to load multi-timeframe signals.</div></div>
-    <div class="sm" style="margin-top:8px;line-height:1.6"><b>How it works:</b> each cell shows the current <b>UT Bot</b> side (with the Key Value and ATR Period set in the scanner above) and the current <b>[IMBA] ALGO</b> side for that timeframe, with how many candles ago it flipped. A yellow outline means it flipped on the latest candle or the one before. <b>[IMBA] ALGO</b> draws a Fibonacci channel from the highest high and lowest low of the last <i>sensitivity × 10</i> candles: it turns <b class="up">BUY</b> when a candle closes at or above the 0.236 level (near the top of the channel, above the 0.5 trend line) and <b class="down">SELL</b> when it closes at or below the 0.786 level. <b>Bias</b> counts how many of the selected timeframes have UT Bot on each side. Alerts fire only for signals that are new since the page loaded.
-      With <b>Live</b> on, signals come from the forming candle and can repaint before it closes. Untick it for closed-candle signals only. Prices come from Yahoo Finance and can lag the exchange by up to a minute, so values may differ slightly from your TradingView chart. This is a rule-based tool, not investment advice.</div>
+    <div class="sm" style="margin-top:8px;line-height:1.6"><b>How it works:</b> each cell shows the current <b>UT Bot</b> side (with the <b>UT Key</b> and <b>UT ATR</b> set in this panel: they must equal the inputs of your TradingView UT Bot indicator, whose defaults are 1 and 10, or the signals won't match) and the current <b>[IMBA] ALGO</b> side for that timeframe, with how many candles ago it flipped. A yellow outline means it flipped on the latest candle or the one before. <b>[IMBA] ALGO</b> draws a Fibonacci channel from the highest high and lowest low of the last <i>sensitivity × 10</i> candles: it turns <b class="up">BUY</b> when a candle closes at or above the 0.236 level (near the top of the channel, above the 0.5 trend line) and <b class="down">SELL</b> when it closes at or below the 0.786 level. <b>Bias</b> counts how many of the selected timeframes have UT Bot on each side. Alerts fire only for signals that are new since the page loaded.
+      Also match the <b>IMBA sensitivity</b> to your TradingView IMBA input. 4h candles are built like TradingView's for NSE: 09:15–13:15 and 13:15–15:30. <b>🧭 Swing</b> selects 4h and 1d on closed candles only. With <b>Live</b> on, signals come from the forming candle and can repaint before it closes; those are marked <b>forming ⚠</b>. Untick it for closed-candle signals only. Prices come from Yahoo Finance and can lag the exchange by up to a minute, so values may differ slightly from your TradingView chart. This is a rule-based tool, not investment advice.</div>
   </details>
 
   <details class="newsbox" id="otBox" open ontoggle="if (this.open && !otData) loadOt()">
@@ -398,7 +407,29 @@
       <b>Early exit:</b> once in a trade, every closed candle is checked for indicators turning against it (UT Bot or Supertrend flip, price back through VWAP, EMA 9/21 cross, RSI back past 45/55, MACD turning). When your chosen number have turned, the card says <b>EXIT NOW</b>. The stop is the tightest of the opposite side of the range, 1.5×ATR and the UT Bot stop. At <b>Target 1</b> (1× risk) book half and the stop moves to cost; <b>Target 2</b> is 2× risk. Nothing new after 2:45 pm; everything is closed at 3:15 pm. After an exit, the same side re-arms only once price returns inside the range or the UT Bot flips again (max 3 trades per side per day).
       <b>Beating the slippage:</b> each armed card shows the exact contract and the spot level <i>before</i> it triggers. Set a price alert on the spot level in your broker app and keep the order ready, or place a stop-limit buy on the option near the estimated premium, so you aren't reacting after the move.
       <b>Zerodha Kite:</b> click <b>Connect Zerodha Kite</b> and log in (once a day; Kite logins expire at 6 am). Each contract then shows its <b>real live premium</b>, bid/ask and your open position, plus a <b>Buy</b> button and an <b>Exit position</b> button. Each button opens a confirmation box: you check the lots, limit price and product (MIS intraday or NRML), and only "Place order in Kite" sends the order. Nothing is ever ordered automatically, and only limit orders are used, so you never get filled far from your price. Your Kite login is kept only in your own browser, not on the server.
-      <b>Option prices are estimates</b> when Kite isn't connected: NSE doesn't allow automated access to its live option chain, so the premium, stop and targets in ₹ are worked out (Black-Scholes) from the live spot price and the option's implied volatility at the last session's close. Expect them to differ from the live premium by a few percent, more on volatile days and near expiry. Check the real premium in your broker before ordering. Spot prices come from Yahoo Finance and can lag the exchange by a few seconds to a minute. This is a rule-based tool, not investment advice; options can lose their whole premium quickly.</div>
+      <b>Option prices are estimates</b> when Kite isn't connected: NSE doesn't allow automated access to its live option chain, so the premium, stop and targets in ₹ are worked out (Black-Scholes) from the live spot price and the option's implied volatility at the last session's close. Expect them to differ from the live premium by a few percent, more on volatile days and near expiry. Check the real premium in your broker before ordering. Spot prices come from Yahoo Finance and can lag the exchange by a few seconds. This is a rule-based tool, not investment advice; options can lose their whole premium quickly.</div>
+  </details>
+
+  <details class="newsbox" id="scrBox" open ontoggle="if (this.open && !scrData) loadScreener()">
+    <summary>💎 Screener.in: high-growth companies, with live prices <span class="sm" id="scrMeta"></span></summary>
+    <div class="newsbar">
+      <label title="Paste any public screen link from screener.in. Save your query there first (Run this query → Save) and make it public.">Screen <input id="scrUrl" style="width:360px" placeholder="https://www.screener.in/screens/4146275/high-growth-companies/" /></label>
+      <button onclick="setScreen()">Load</button>
+      <label>Sort
+        <select id="scrSort" onchange="renderScreener()">
+          <option value="chg">Today's change</option>
+          <option value="mcap">Market cap</option>
+          <option value="salesGrowth">Sales growth</option>
+          <option value="profitGrowth">Profit growth</option>
+          <option value="roce">ROCE</option>
+          <option value="pe">P/E (low first)</option>
+        </select>
+      </label>
+      <button onclick="loadScreener()">Refresh</button>
+      <span class="sm" id="scrLive"></span>
+    </div>
+    <div id="scrOut"><div class="sm">Open this panel to load the screen.</div></div>
+    <div class="sm" style="margin-top:8px;line-height:1.6">The stock list comes from your saved <b>screener.in</b> screen and is re-read every 5 minutes, so a stock appears or drops out soon after screener.in updates it (fundamentals change when companies publish results). Prices are <b>live quotes</b> (NSE; BSE for BSE-only companies), refreshed every 10 seconds while the market is open. Stocks in this screen are also marked <b>💎</b> in the scanner's Screener column above. Fundamentals are screener.in's figures: growth and ROCE in %, market cap and quarterly figures in ₹ crore.</div>
   </details>
 
   <details class="newsbox" id="sectorBox" open ontoggle="if (this.open && !sectorData) loadSectors()">
@@ -512,10 +543,10 @@
       <thead>
         <tr>
           <th>Stock</th><th>Signal</th><th>Live Price ₹</th><th>Score</th><th>Entry Zone ₹</th><th>Stop Loss ₹</th>
-          <th>Target 1 ₹</th><th>Target 2 ₹</th><th>Volume</th><th>Momentum</th><th>Live Status</th><th>Confirmations</th><th>Signal Time</th>
+          <th>Target 1 ₹</th><th>Target 2 ₹</th><th>Volume</th><th>Momentum</th><th>Live Status</th><th>Confirmations</th><th>Signal Time</th><th title="Stocks that pass your screener.in screen (see the Screener.in panel)">Screener</th>
         </tr>
       </thead>
-      <tbody id="results"><tr><td colspan="13" class="empty">No scan yet.</td></tr></tbody>
+      <tbody id="results"><tr><td colspan="14" class="empty">No scan yet.</td></tr></tbody>
     </table>
   </div>
 
@@ -818,7 +849,7 @@
         : b.score - a.score || b.momentum - a.momentum);
     const tbody = document.getElementById("results");
     if (!rows.length) {
-      tbody.innerHTML = `<tr><td colspan="13" class="empty">No ${sideFilter === "ALL" ? "" : sideFilter + " "}signals match right now. Try a lower confirmation level or a different timeframe.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="14" class="empty">No ${sideFilter === "ALL" ? "" : sideFilter + " "}signals match right now. Try a lower confirmation level or a different timeframe.</td></tr>`;
       return;
     }
     tbody.innerHTML = rows.map((s) => {
@@ -849,6 +880,7 @@
         <td>${statusCell(s)}</td>
         <td><div class="chips">${s.checks.map((c) => `<span class="chip ${c.ok ? "ok" : ""}">${esc(c.name)}</span>`).join("")}</div></td>
         <td>${time}${s.openingCandle ? `<div class="warn" title="Signal came from a candle that started before 9:30 IST. Opening gaps and volatility make these less reliable.">⚠ opening candle</div>` : ""}</td>
+        <td>${scrCell(s.symbol)}</td>
       </tr>`;
     }).join("");
   }
@@ -985,6 +1017,7 @@
       Object.values(names).forEach((x) => { if (x?.symbol && !map.has(x.symbol)) map.set(x.symbol, x); });
       symbolList = [...map.values()].map((x) => ({ ...x, s: x.symbol.toLowerCase(), n: acNorm(x.name) }));
       if (document.activeElement?.id === "checkSym") suggestSymbols();
+      if (document.activeElement?.id === "mtfFind") mtfSuggest();
     }).catch(() => { symbolListPromise = null; });
   }
   function findSymbols(q, limit = 10) {
@@ -1298,7 +1331,7 @@
   const fmtPts = (x) => `${x > 0 ? "+" : x < 0 ? "−" : ""}${Math.abs(x).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   // Live mode: while the market is open the "Today" view re-fetches every INDEX_REFRESH seconds,
   // and tiles whose level moved since the last fetch flash green (up) or red (down).
-  const INDEX_REFRESH = 15;
+  const INDEX_REFRESH = 8;
   let indexPrev = {}, indexFlash = {}, indexFetchedAt = 0, indexBusy = false;
   async function loadIndices(quiet) {
     const period = document.getElementById("sectorPeriod").value;
@@ -1870,13 +1903,15 @@
   }
 
   // ---- Multi-timeframe signals: UT Bot + [IMBA] ALGO ----
-  const MTF_TFS = ["1m", "3m", "5m", "15m", "30m", "1h", "4h", "1d"];
+  const MTF_TFS = ["1m", "3m", "5m", "15m", "30m", "1h", "4h", "1d"], MTF_MAX = 100;
   let mtfData = null, mtfLoading = false, mtfSeeded = false;
   const mtfPrev = new Map();
   (function initMtf() {
     const saved = JSON.parse(localStorage.getItem("mtfSignals") || "{}");
     document.getElementById("mtfSyms").value = saved.syms || "NIFTY,BANKNIFTY,RELIANCE,HDFCBANK,ICICIBANK,INFY";
     if (saved.sens) document.getElementById("mtfSens").value = saved.sens;
+    if (saved.key) document.getElementById("mtfKey").value = saved.key;
+    if (saved.atr) document.getElementById("mtfAtr").value = saved.atr;
     if (saved.alertOn) document.getElementById("mtfAlertOn").value = saved.alertOn;
     if (saved.live === false) document.getElementById("mtfLive").checked = false;
     if (saved.auto === false) document.getElementById("mtfAuto").checked = false;
@@ -1884,25 +1919,87 @@
     const on = new Set(saved.tfs || ["5m", "15m", "1h"]);
     document.getElementById("mtfTfs").innerHTML = MTF_TFS.map((t) => `<label><input type="checkbox" value="${t}" ${on.has(t) ? "checked" : ""} onchange="saveMtf(true)" />${t}</label>`).join("");
     if (document.getElementById("mtfBox").open) setTimeout(loadMtf, 300);
+    // Company names for the watchlist rows; re-draw once the NSE list arrives.
+    setTimeout(() => loadSymbolList()?.then(() => mtfData && renderMtf()), 500);
     setInterval(() => { if (document.getElementById("mtfAuto").checked && marketOpen()) loadMtf(); }, 30000);
   })();
-  const mtfSymbols = () => [...new Set(document.getElementById("mtfSyms").value.toUpperCase().split(/[\s,]+/).filter((x) => /^[A-Z0-9&\-]{1,20}$/.test(x)))].slice(0, 50);
+  const mtfSymbols = () => [...new Set(document.getElementById("mtfSyms").value.toUpperCase().split(/[\s,]+/).filter((x) => /^[A-Z0-9&\-]{1,20}$/.test(x)))].slice(0, MTF_MAX);
   const mtfTfs = () => [...document.querySelectorAll("#mtfTfs input:checked")].map((x) => x.value);
   function saveMtf(reload) {
     localStorage.setItem("mtfSignals", JSON.stringify({
       syms: document.getElementById("mtfSyms").value, tfs: mtfTfs(), sens: document.getElementById("mtfSens").value,
+      key: document.getElementById("mtfKey").value, atr: document.getElementById("mtfAtr").value,
       alertOn: document.getElementById("mtfAlertOn").value, live: document.getElementById("mtfLive").checked,
       auto: document.getElementById("mtfAuto").checked, alert: document.getElementById("mtfAlert").checked,
     }));
     if (reload) { mtfSeeded = false; mtfPrev.clear(); mtfData = null; loadMtf(); }
   }
   function mtfAdd(list) {
-    document.getElementById("mtfSyms").value = [...new Set([...mtfSymbols(), ...list.split(",")])].slice(0, 50).join(",");
+    const had = mtfSymbols(), all = [...new Set([...had, ...list.split(",").map((x) => x.trim().toUpperCase()).filter(Boolean)])];
+    if (all.length > MTF_MAX) alert(`The watchlist holds up to ${MTF_MAX} symbols, so only the first ${MTF_MAX} are kept. Remove some to add more.`);
+    document.getElementById("mtfSyms").value = all.slice(0, MTF_MAX).join(",");
     saveMtf(true);
   }
-  async function mtfAddNifty50() {
-    try { const r = await (await fetch("/api/universe?index=nifty50")).json(); mtfAdd(r.stocks.map((s) => s.symbol).join(",")); }
-    catch { alert("Couldn't load the Nifty 50 list. Try again in a minute."); }
+  function mtfSwing() {
+    document.querySelectorAll("#mtfTfs input").forEach((x) => { x.checked = x.value === "4h" || x.value === "1d"; });
+    document.getElementById("mtfLive").checked = false;
+    saveMtf(true);
+  }
+  function mtfClear() { document.getElementById("mtfSyms").value = ""; saveMtf(true); }
+  async function mtfAddList(which) {
+    try {
+      const get = async (i) => (await (await fetch(`/api/universe?index=${i}`)).json()).stocks.map((s) => s.symbol);
+      if (which === "next50") { const [a, b] = await Promise.all([get("nifty100"), get("nifty50")]); const n50 = new Set(b); mtfAdd(a.filter((x) => !n50.has(x)).join(",")); }
+      else mtfAdd((await get(which)).join(","));
+    } catch { alert("Couldn't load that stock list. Try again in a minute."); }
+  }
+  // "Add stock" search: every NSE equity by company name or symbol, plus the F&O indices.
+  const MTF_INDICES = [["NIFTY", "Nifty 50 index"], ["BANKNIFTY", "Nifty Bank index"], ["FINNIFTY", "Nifty Financial Services index"], ["MIDCPNIFTY", "Nifty Midcap Select index"]];
+  let mtfAc = [], mtfAcI = -1;
+  let mtfNames = null;
+  function mtfName(sym) {
+    const ix = MTF_INDICES.find((x) => x[0] === sym);
+    if (ix) return ix[1];
+    if (!mtfNames && symbolList) mtfNames = new Map(symbolList.map((x) => [x.symbol, x.name]));
+    return names[sym]?.name || mtfNames?.get(sym) || "";
+  }
+  function mtfSuggest() {
+    const input = document.getElementById("mtfFind"), list = document.getElementById("mtfFindList"), q = input.value.trim();
+    if (!q) return mtfHideSuggest();
+    if (!symbolList) { list.innerHTML = `<div class="ac-item"><span>Loading the NSE stock list…</span></div>`; list.hidden = false; return; }
+    const ql = q.toLowerCase();
+    const idx = MTF_INDICES.filter(([sym, n]) => sym.toLowerCase().startsWith(ql) || n.toLowerCase().includes(ql)).map(([symbol, name]) => ({ symbol, name }));
+    mtfAc = [...idx, ...findSymbols(q, 12)].slice(0, 12); mtfAcI = mtfAc.length ? 0 : -1;
+    const inList = new Set(mtfSymbols());
+    list.innerHTML = mtfAc.length
+      ? mtfAc.map((x, i) => `<div class="ac-item ${i === mtfAcI ? "on" : ""}" role="option" onmousedown="event.preventDefault();mtfPick(${i})"><b>${highlight(x.symbol, q)}</b><span>${highlight(x.name || "", q)}${inList.has(x.symbol) ? " · already added" : ""}</span></div>`).join("")
+      : `<div class="ac-item"><span>No NSE stock matches "${esc(q)}"</span></div>`;
+    list.hidden = false; input.setAttribute("aria-expanded", "true");
+  }
+  function mtfHideSuggest() {
+    document.getElementById("mtfFindList").hidden = true;
+    document.getElementById("mtfFind").setAttribute("aria-expanded", "false");
+    mtfAcI = -1;
+  }
+  function mtfPick(i) {
+    const x = mtfAc[i]; if (!x) return;
+    names[x.symbol] = names[x.symbol] || { symbol: x.symbol, name: x.name };
+    document.getElementById("mtfFind").value = "";
+    mtfHideSuggest();
+    if (!mtfSymbols().includes(x.symbol)) mtfAdd(x.symbol);
+  }
+  function mtfFindKey(e) {
+    const list = document.getElementById("mtfFindList"), open = !list.hidden && mtfAc.length;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      if (!open) return mtfSuggest();
+      e.preventDefault();
+      mtfAcI = (mtfAcI + (e.key === "ArrowDown" ? 1 : -1) + mtfAc.length) % mtfAc.length;
+      [...list.children].forEach((el, i) => el.classList.toggle("on", i === mtfAcI));
+      list.children[mtfAcI]?.scrollIntoView({ block: "nearest" });
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      if (open && mtfAcI >= 0) mtfPick(mtfAcI);
+    } else if (e.key === "Escape") mtfHideSuggest();
   }
 
   async function loadMtf() {
@@ -1911,7 +2008,7 @@
     if (!syms.length || !tfs.length) { out.innerHTML = `<div class="sm">Add at least one symbol and pick at least one timeframe.</div>`; return; }
     mtfLoading = true;
     if (!mtfData) out.innerHTML = `<div class="sm">Checking ${syms.length} symbols on ${tfs.join(", ")}…</div>`;
-    const base = new URLSearchParams({ tfs: tfs.join(","), sens: document.getElementById("mtfSens").value, keyValue: document.getElementById("keyValue").value, atrPeriod: document.getElementById("atrPeriod").value });
+    const base = new URLSearchParams({ tfs: tfs.join(","), sens: document.getElementById("mtfSens").value, keyValue: document.getElementById("mtfKey").value, atrPeriod: document.getElementById("mtfAtr").value });
     if (document.getElementById("mtfLive").checked) base.set("live", "1");
     const per = tfs.length > 4 ? 3 : 5, batches = [];
     for (let i = 0; i < syms.length; i += per) batches.push(syms.slice(i, i + per));
@@ -1966,11 +2063,13 @@
     }
   }
 
-  function mtfCell(x, label) {
+  function mtfCell(x, label, forming) {
     if (!x || x.error || !x.side) return `<span class="sig none" title="${esc(x?.error || "No signal yet")}">${label} —</span>`;
-    const age = x.barsAgo == null ? "" : x.barsAgo === 0 ? "now" : `${x.barsAgo} ago`;
+    // A flip on the candle that is still forming can still disappear before the candle closes.
+    const tent = forming && x.barsAgo === 0;
+    const age = x.barsAgo == null ? "" : tent ? "forming ⚠" : x.barsAgo === 0 ? "now" : `${x.barsAgo} ago`;
     const tip = label === "IMBA" ? `Trend line ₹${fmt(x.trend)} · 0.236 ₹${fmt(x.fib236)} · 0.786 ₹${fmt(x.fib786)}` : `Trailing stop ₹${fmt(x.stop)}`;
-    return `<span class="sig ${x.side}${x.barsAgo != null && x.barsAgo <= 1 ? " fresh" : ""}" title="${esc(tip)}${x.time ? " · flipped " + esc(ist(x.time, true)) : ""}">${label} ${x.side} <small>${age}</small></span>`;
+    return `<span class="sig ${x.side}${x.barsAgo != null && x.barsAgo <= 1 ? " fresh" : ""}" title="${esc(tip)}${x.time ? " · flipped " + esc(ist(x.time, true)) : ""}${tent ? " · on the candle still forming: not confirmed until it closes, can still disappear" : ""}">${label} ${x.side} <small>${age}</small></span>`;
   }
 
   function renderMtf() {
@@ -1985,8 +2084,8 @@
       const q = row.quote || {};
       const chg = q.changePct == null ? "" : `<div class="sm ${q.changePct >= 0 ? "up" : "down"}">${q.changePct >= 0 ? "+" : ""}${q.changePct.toFixed(2)}%</div>`;
       const biasTxt = bias.aligned ? `<span class="mtf-bias ${bias.aligned === "BUY" ? "up" : "down"}">ALL ${bias.aligned}</span>` : `<span class="up">${bias.b}↑</span> / <span class="down">${bias.s}↓</span>`;
-      return `<tr><td><b>${esc(sym)}</b>${chartLinks(sym, tfs[0])}</td><td>₹${fmt(q.ltp)}${chg}</td>
-        ${tfs.map((t) => { const c = row.tf?.[t]; return `<td class="c">${c?.error ? `<span class="sm">${esc(c.error)}</span>` : `${mtfCell(c?.ut, "UT")}<br>${mtfCell(c?.imba, "IMBA")}`}</td>`; }).join("")}
+      return `<tr><td><b>${esc(sym)}</b>${mtfName(sym) ? `<div class="name" title="${esc(mtfName(sym))}">${esc(mtfName(sym))}</div>` : ""}${chartLinks(sym, tfs[0])}</td><td>₹${fmt(q.ltp)}${chg}</td>
+        ${tfs.map((t) => { const c = row.tf?.[t]; return `<td class="c">${c?.error ? `<span class="sm">${esc(c.error)}</span>` : `${mtfCell(c?.ut, "UT", c?.forming)}<br>${mtfCell(c?.imba, "IMBA", c?.forming)}`}</td>`; }).join("")}
         <td class="c">${biasTxt}</td></tr>`;
     }).join("");
     document.getElementById("mtfOut").innerHTML = `<div class="table-wrap" style="max-height:640px;overflow:auto"><table class="mtf">
@@ -2179,6 +2278,88 @@
     loadOt();
   }, 20000);
   if (document.getElementById("otBox").open) loadOt();
+
+  // ---- Screener.in screen with live prices ----
+  const SCR_DEFAULT = "4146275/high-growth-companies", SCR_REFRESH = 10;
+  let scrData = null, scrPrev = {}, scrFlash = {}, scrAt = 0, scrBusy = false;
+  let scrScreen = localStorage.getItem("scrScreen") || SCR_DEFAULT;
+  document.getElementById("scrUrl").value = `https://www.screener.in/screens/${scrScreen}/`;
+  const scrBySym = () => new Map((scrData?.stocks || []).filter((x) => x.symbol).map((x) => [x.symbol, x]));
+  let scrIndex = new Map();
+  function scrCell(sym) {
+    const x = scrIndex.get(sym);
+    if (!x) return `<span class="sm">—</span>`;
+    const v = x.values;
+    return `<a href="${esc(x.url)}" target="_blank" rel="noopener" class="chip ok" style="text-decoration:none" title="Passes your screener.in screen. Sales growth ${v.salesGrowth ?? "—"}%, profit growth ${v.profitGrowth ?? "—"}%, ROCE ${v.roce ?? "—"}%, market cap ₹${v.mcap != null ? v.mcap.toLocaleString("en-IN") : "—"} Cr">💎 in screen</a>`;
+  }
+  function setScreen() {
+    const m = document.getElementById("scrUrl").value.trim().match(/screens\/(\d+\/[a-z0-9-]+)/i);
+    if (!m) { document.getElementById("scrOut").innerHTML = `<div class="warn">Paste a screen link like https://www.screener.in/screens/4146275/high-growth-companies/</div>`; return; }
+    scrScreen = m[1]; localStorage.setItem("scrScreen", scrScreen); scrPrev = {}; loadScreener();
+  }
+  async function loadScreener(quiet) {
+    if (scrBusy) return;
+    scrBusy = true;
+    if (!quiet) document.getElementById("scrOut").innerHTML = `<div class="sm">Loading the screener.in screen…</div>`;
+    try {
+      const r = await (await fetch(`/api/screener?screen=${encodeURIComponent(scrScreen)}`, { cache: "no-store" })).json();
+      if (r.error) throw new Error(r.error);
+      scrFlash = {};
+      for (const x of r.stocks) {
+        const old = scrPrev[x.code];
+        if (old != null && x.ltp !== old) scrFlash[x.code] = x.ltp > old ? "up" : "down";
+        scrPrev[x.code] = x.ltp;
+      }
+      scrData = r; scrAt = Date.now(); scrIndex = scrBySym();
+      const up = r.stocks.filter((x) => x.chg > 0).length;
+      document.getElementById("scrMeta").textContent = `· ${r.stocks.length} stocks · ${up} up / ${r.stocks.length - up} down`;
+      renderScreener();
+      if (lastSignals.length) render();
+    } catch (e) {
+      if (!quiet) document.getElementById("scrOut").innerHTML = `<div class="warn">${esc(e.message || "Couldn't load the screen.")}</div>`;
+    } finally { scrBusy = false; }
+  }
+  const scrNum = (v, suf = "") => v == null ? "—" : `${v.toLocaleString("en-IN", { maximumFractionDigits: 2 })}${suf}`;
+  function renderScreener() {
+    if (!scrData) return;
+    const by = document.getElementById("scrSort").value;
+    const val = (x) => by === "chg" ? x.chg : x.values[by];
+    const rows = [...scrData.stocks].sort((a, b) => by === "pe" ? (val(a) ?? 1e9) - (val(b) ?? 1e9) : (val(b) ?? -1e9) - (val(a) ?? -1e9));
+    const has = (k) => scrData.columns.some((c) => c.key === k);
+    const extra = scrData.columns.filter((c) => !["cmp", "pe", "mcap", "salesGrowth", "profitGrowth", "roce", "qtrSalesVar", "qtrProfitVar"].includes(c.key));
+    document.getElementById("scrOut").innerHTML = `<div class="sm" style="margin-bottom:6px"><b>${esc(scrData.title || "Screen")}</b> · <a href="${esc(scrData.url)}" target="_blank" rel="noopener">open on screener.in</a>${scrData.query ? ` · <span title="Screen query">${esc(scrData.query)}</span>` : ""}</div>
+      <div class="table-wrap" style="max-height:560px;overflow:auto"><table>
+      <thead><tr><th>Stock</th><th>Live price ₹</th><th>Today</th><th>Day range ₹</th><th>Mkt cap ₹ Cr</th><th>P/E</th>${has("salesGrowth") ? "<th>Sales growth</th>" : ""}${has("profitGrowth") ? "<th>Profit growth</th>" : ""}${has("qtrSalesVar") ? "<th>Qtr sales YoY</th>" : ""}${has("qtrProfitVar") ? "<th>Qtr profit YoY</th>" : ""}${has("roce") ? "<th>ROCE</th>" : ""}${extra.map((c) => `<th>${esc(c.label)}</th>`).join("")}</tr></thead>
+      <tbody>${rows.length ? rows.map((x) => {
+        const v = x.values, fl = scrFlash[x.code];
+        return `<tr>
+          <td><strong><a href="${esc(x.url)}" target="_blank" rel="noopener" style="color:inherit">${esc(x.symbol || x.bse || x.code)}</a></strong>${x.exchange === "BSE" ? ' <span class="chip">BSE</span>' : ""}<div class="name">${esc(x.name)}</div>${x.symbol ? chartLinks(x.symbol, "1d", "") : ""}</td>
+          <td class="num ${fl ? "flash" : ""}"><span class="ltp ${fl || ""}">${fmt(x.ltp)}</span>${x.live ? "" : '<div class="sm">screener.in price</div>'}</td>
+          <td class="num ${x.chg >= 0 ? "up" : "down"}">${x.chg == null ? "—" : `${x.chg >= 0 ? "▲" : "▼"} ${fmt(Math.abs(x.chg))}%`}</td>
+          <td class="num sm">${x.dayLow != null ? `${fmt(x.dayLow)} – ${fmt(x.dayHigh)}` : "—"}</td>
+          <td class="num">${scrNum(v.mcap)}</td><td class="num">${scrNum(v.pe)}</td>
+          ${has("salesGrowth") ? `<td class="num up">${scrNum(v.salesGrowth, "%")}</td>` : ""}${has("profitGrowth") ? `<td class="num up">${scrNum(v.profitGrowth, "%")}</td>` : ""}
+          ${has("qtrSalesVar") ? `<td class="num">${scrNum(v.qtrSalesVar, "%")}</td>` : ""}${has("qtrProfitVar") ? `<td class="num">${scrNum(v.qtrProfitVar, "%")}</td>` : ""}
+          ${has("roce") ? `<td class="num">${scrNum(v.roce, "%")}</td>` : ""}${extra.map((c) => `<td class="num">${scrNum(v[c.key])}</td>`).join("")}</tr>`;
+      }).join("") : `<tr><td colspan="12" class="empty">No stocks pass this screen right now.</td></tr>`}</tbody></table></div>`;
+    renderScrLive();
+  }
+  function renderScrLive() {
+    const el = document.getElementById("scrLive");
+    if (!el || !scrData) return;
+    const t = scrData.asOf ? new Date(scrData.asOf).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: "Asia/Kolkata" }) + " IST" : "—";
+    el.innerHTML = marketOpen()
+      ? `<span class="pill open">LIVE</span> prices as of <b>${t}</b> · next update in ${Math.max(0, SCR_REFRESH - Math.round((Date.now() - scrAt) / 1000))}s`
+      : `<span class="pill">MARKET CLOSED</span> last prices as of <b>${t}</b>`;
+  }
+  setInterval(() => {
+    renderScrLive();
+    if (document.hidden || !scrData || !marketOpen()) return;
+    // The scanner's Screener column needs the list even when the panel is closed (refresh it slower then).
+    const every = document.getElementById("scrBox").open ? SCR_REFRESH : 120;
+    if (Date.now() - scrAt >= every * 1000) loadScreener(true);
+  }, 1000);
+  loadScreener();
 </script>
 </body>
 </html>
