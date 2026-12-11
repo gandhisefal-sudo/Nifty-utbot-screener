@@ -1,6 +1,6 @@
 import { getSessions, getDeals, getPositioning, INSTITUTIONAL } from "../../lib/nse-daily.mjs";
 import { NSE_EQUITIES } from "../../lib/nse-equities.mjs";
-import { sparkMany } from "../../lib/yahoo.mjs";
+import { sparkMany, dayPrevClose } from "../../lib/yahoo.mjs";
 
 // GET /api/premarket            -> watchlist for the next session, built from NSE's end-of-day files
 // GET /api/premarket?live=1     -> live "volume shocks": stocks trading far above their normal volume right now
@@ -100,8 +100,8 @@ async function liveShocks(sessions, minTurnover) {
     // Before 9:15 the quote is still the last session's; compare it with a full day.
     const share = isToday ? Math.max(expectedShare(minsIn), 0.03) : 1;
     const rvol = meta.regularMarketVolume / (st.avgVol * share);
-    const prev = meta.chartPreviousClose ?? meta.previousClose;
-    const chg = meta.regularMarketChangePercent ?? (prev ? ((meta.regularMarketPrice - prev) / prev) * 100 : 0);
+    const prev = dayPrevClose(meta);
+    const chg = prev ? ((meta.regularMarketPrice - prev) / prev) * 100 : 0;
     if (rvol < 2 && Math.abs(chg) < 5) continue;
     shocks.push({
       symbol, ltp: meta.regularMarketPrice, chg: r2(chg), dayVolume: meta.regularMarketVolume, avgVol: Math.round(st.avgVol),

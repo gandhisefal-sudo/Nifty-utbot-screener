@@ -1,6 +1,6 @@
 import { NSE_LISTS } from "../../lib/nse-lists.mjs";
 import { getSessions, splitCsvLine } from "../../lib/nse-daily.mjs";
-import { sparkMany } from "../../lib/yahoo.mjs";
+import { sparkMany, dayPrevClose } from "../../lib/yahoo.mjs";
 
 // GET /api/sectors?period=1d|1w|1m
 // Sector heatmap built from the Nifty 500, grouped by NSE's sector ("industry") classification.
@@ -35,7 +35,7 @@ async function liveChanges(symbols) {
   const out = {};
   let latest = 0;
   for (const { symbol, meta } of quotes) {
-    const prev = meta.chartPreviousClose ?? meta.previousClose;
+    const prev = dayPrevClose(meta);
     const ltp = meta.regularMarketPrice;
     if (!ltp || !prev) continue;
     out[symbol] = { chg: ((ltp - prev) / prev) * 100, ltp };

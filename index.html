@@ -398,7 +398,29 @@
       <b>Early exit:</b> once in a trade, every closed candle is checked for indicators turning against it (UT Bot or Supertrend flip, price back through VWAP, EMA 9/21 cross, RSI back past 45/55, MACD turning). When your chosen number have turned, the card says <b>EXIT NOW</b>. The stop is the tightest of the opposite side of the range, 1.5×ATR and the UT Bot stop. At <b>Target 1</b> (1× risk) book half and the stop moves to cost; <b>Target 2</b> is 2× risk. Nothing new after 2:45 pm; everything is closed at 3:15 pm. After an exit, the same side re-arms only once price returns inside the range or the UT Bot flips again (max 3 trades per side per day).
       <b>Beating the slippage:</b> each armed card shows the exact contract and the spot level <i>before</i> it triggers. Set a price alert on the spot level in your broker app and keep the order ready, or place a stop-limit buy on the option near the estimated premium, so you aren't reacting after the move.
       <b>Zerodha Kite:</b> click <b>Connect Zerodha Kite</b> and log in (once a day; Kite logins expire at 6 am). Each contract then shows its <b>real live premium</b>, bid/ask and your open position, plus a <b>Buy</b> button and an <b>Exit position</b> button. Each button opens a confirmation box: you check the lots, limit price and product (MIS intraday or NRML), and only "Place order in Kite" sends the order. Nothing is ever ordered automatically, and only limit orders are used, so you never get filled far from your price. Your Kite login is kept only in your own browser, not on the server.
-      <b>Option prices are estimates</b> when Kite isn't connected: NSE doesn't allow automated access to its live option chain, so the premium, stop and targets in ₹ are worked out (Black-Scholes) from the live spot price and the option's implied volatility at the last session's close. Expect them to differ from the live premium by a few percent, more on volatile days and near expiry. Check the real premium in your broker before ordering. Spot prices come from Yahoo Finance and can lag the exchange by a few seconds to a minute. This is a rule-based tool, not investment advice; options can lose their whole premium quickly.</div>
+      <b>Option prices are estimates</b> when Kite isn't connected: NSE doesn't allow automated access to its live option chain, so the premium, stop and targets in ₹ are worked out (Black-Scholes) from the live spot price and the option's implied volatility at the last session's close. Expect them to differ from the live premium by a few percent, more on volatile days and near expiry. Check the real premium in your broker before ordering. Spot prices come from Yahoo Finance and can lag the exchange by a few seconds. This is a rule-based tool, not investment advice; options can lose their whole premium quickly.</div>
+  </details>
+
+  <details class="newsbox" id="scrBox" open ontoggle="if (this.open && !scrData) loadScreener()">
+    <summary>💎 Screener.in: high-growth companies, with live prices <span class="sm" id="scrMeta"></span></summary>
+    <div class="newsbar">
+      <label title="Paste any public screen link from screener.in. Save your query there first (Run this query → Save) and make it public.">Screen <input id="scrUrl" style="width:360px" placeholder="https://www.screener.in/screens/4146275/high-growth-companies/" /></label>
+      <button onclick="setScreen()">Load</button>
+      <label>Sort
+        <select id="scrSort" onchange="renderScreener()">
+          <option value="chg">Today's change</option>
+          <option value="mcap">Market cap</option>
+          <option value="salesGrowth">Sales growth</option>
+          <option value="profitGrowth">Profit growth</option>
+          <option value="roce">ROCE</option>
+          <option value="pe">P/E (low first)</option>
+        </select>
+      </label>
+      <button onclick="loadScreener()">Refresh</button>
+      <span class="sm" id="scrLive"></span>
+    </div>
+    <div id="scrOut"><div class="sm">Open this panel to load the screen.</div></div>
+    <div class="sm" style="margin-top:8px;line-height:1.6">The stock list comes from your saved <b>screener.in</b> screen and is re-read every 5 minutes, so a stock appears or drops out soon after screener.in updates it (fundamentals change when companies publish results). Prices are <b>live quotes</b> (NSE; BSE for BSE-only companies), refreshed every 10 seconds while the market is open. Stocks in this screen are also marked <b>💎</b> in the scanner's Screener column above. Fundamentals are screener.in's figures: growth and ROCE in %, market cap and quarterly figures in ₹ crore.</div>
   </details>
 
   <details class="newsbox" id="sectorBox" open ontoggle="if (this.open && !sectorData) loadSectors()">
@@ -512,10 +534,10 @@
       <thead>
         <tr>
           <th>Stock</th><th>Signal</th><th>Live Price ₹</th><th>Score</th><th>Entry Zone ₹</th><th>Stop Loss ₹</th>
-          <th>Target 1 ₹</th><th>Target 2 ₹</th><th>Volume</th><th>Momentum</th><th>Live Status</th><th>Confirmations</th><th>Signal Time</th>
+          <th>Target 1 ₹</th><th>Target 2 ₹</th><th>Volume</th><th>Momentum</th><th>Live Status</th><th>Confirmations</th><th>Signal Time</th><th title="Stocks that pass your screener.in screen (see the Screener.in panel)">Screener</th>
         </tr>
       </thead>
-      <tbody id="results"><tr><td colspan="13" class="empty">No scan yet.</td></tr></tbody>
+      <tbody id="results"><tr><td colspan="14" class="empty">No scan yet.</td></tr></tbody>
     </table>
   </div>
 
@@ -818,7 +840,7 @@
         : b.score - a.score || b.momentum - a.momentum);
     const tbody = document.getElementById("results");
     if (!rows.length) {
-      tbody.innerHTML = `<tr><td colspan="13" class="empty">No ${sideFilter === "ALL" ? "" : sideFilter + " "}signals match right now. Try a lower confirmation level or a different timeframe.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="14" class="empty">No ${sideFilter === "ALL" ? "" : sideFilter + " "}signals match right now. Try a lower confirmation level or a different timeframe.</td></tr>`;
       return;
     }
     tbody.innerHTML = rows.map((s) => {
@@ -849,6 +871,7 @@
         <td>${statusCell(s)}</td>
         <td><div class="chips">${s.checks.map((c) => `<span class="chip ${c.ok ? "ok" : ""}">${esc(c.name)}</span>`).join("")}</div></td>
         <td>${time}${s.openingCandle ? `<div class="warn" title="Signal came from a candle that started before 9:30 IST. Opening gaps and volatility make these less reliable.">⚠ opening candle</div>` : ""}</td>
+        <td>${scrCell(s.symbol)}</td>
       </tr>`;
     }).join("");
   }
@@ -1298,7 +1321,7 @@
   const fmtPts = (x) => `${x > 0 ? "+" : x < 0 ? "−" : ""}${Math.abs(x).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   // Live mode: while the market is open the "Today" view re-fetches every INDEX_REFRESH seconds,
   // and tiles whose level moved since the last fetch flash green (up) or red (down).
-  const INDEX_REFRESH = 15;
+  const INDEX_REFRESH = 8;
   let indexPrev = {}, indexFlash = {}, indexFetchedAt = 0, indexBusy = false;
   async function loadIndices(quiet) {
     const period = document.getElementById("sectorPeriod").value;
@@ -2179,6 +2202,88 @@
     loadOt();
   }, 20000);
   if (document.getElementById("otBox").open) loadOt();
+
+  // ---- Screener.in screen with live prices ----
+  const SCR_DEFAULT = "4146275/high-growth-companies", SCR_REFRESH = 10;
+  let scrData = null, scrPrev = {}, scrFlash = {}, scrAt = 0, scrBusy = false;
+  let scrScreen = localStorage.getItem("scrScreen") || SCR_DEFAULT;
+  document.getElementById("scrUrl").value = `https://www.screener.in/screens/${scrScreen}/`;
+  const scrBySym = () => new Map((scrData?.stocks || []).filter((x) => x.symbol).map((x) => [x.symbol, x]));
+  let scrIndex = new Map();
+  function scrCell(sym) {
+    const x = scrIndex.get(sym);
+    if (!x) return `<span class="sm">—</span>`;
+    const v = x.values;
+    return `<a href="${esc(x.url)}" target="_blank" rel="noopener" class="chip ok" style="text-decoration:none" title="Passes your screener.in screen. Sales growth ${v.salesGrowth ?? "—"}%, profit growth ${v.profitGrowth ?? "—"}%, ROCE ${v.roce ?? "—"}%, market cap ₹${v.mcap != null ? v.mcap.toLocaleString("en-IN") : "—"} Cr">💎 in screen</a>`;
+  }
+  function setScreen() {
+    const m = document.getElementById("scrUrl").value.trim().match(/screens\/(\d+\/[a-z0-9-]+)/i);
+    if (!m) { document.getElementById("scrOut").innerHTML = `<div class="warn">Paste a screen link like https://www.screener.in/screens/4146275/high-growth-companies/</div>`; return; }
+    scrScreen = m[1]; localStorage.setItem("scrScreen", scrScreen); scrPrev = {}; loadScreener();
+  }
+  async function loadScreener(quiet) {
+    if (scrBusy) return;
+    scrBusy = true;
+    if (!quiet) document.getElementById("scrOut").innerHTML = `<div class="sm">Loading the screener.in screen…</div>`;
+    try {
+      const r = await (await fetch(`/api/screener?screen=${encodeURIComponent(scrScreen)}`, { cache: "no-store" })).json();
+      if (r.error) throw new Error(r.error);
+      scrFlash = {};
+      for (const x of r.stocks) {
+        const old = scrPrev[x.code];
+        if (old != null && x.ltp !== old) scrFlash[x.code] = x.ltp > old ? "up" : "down";
+        scrPrev[x.code] = x.ltp;
+      }
+      scrData = r; scrAt = Date.now(); scrIndex = scrBySym();
+      const up = r.stocks.filter((x) => x.chg > 0).length;
+      document.getElementById("scrMeta").textContent = `· ${r.stocks.length} stocks · ${up} up / ${r.stocks.length - up} down`;
+      renderScreener();
+      if (lastSignals.length) render();
+    } catch (e) {
+      if (!quiet) document.getElementById("scrOut").innerHTML = `<div class="warn">${esc(e.message || "Couldn't load the screen.")}</div>`;
+    } finally { scrBusy = false; }
+  }
+  const scrNum = (v, suf = "") => v == null ? "—" : `${v.toLocaleString("en-IN", { maximumFractionDigits: 2 })}${suf}`;
+  function renderScreener() {
+    if (!scrData) return;
+    const by = document.getElementById("scrSort").value;
+    const val = (x) => by === "chg" ? x.chg : x.values[by];
+    const rows = [...scrData.stocks].sort((a, b) => by === "pe" ? (val(a) ?? 1e9) - (val(b) ?? 1e9) : (val(b) ?? -1e9) - (val(a) ?? -1e9));
+    const has = (k) => scrData.columns.some((c) => c.key === k);
+    const extra = scrData.columns.filter((c) => !["cmp", "pe", "mcap", "salesGrowth", "profitGrowth", "roce", "qtrSalesVar", "qtrProfitVar"].includes(c.key));
+    document.getElementById("scrOut").innerHTML = `<div class="sm" style="margin-bottom:6px"><b>${esc(scrData.title || "Screen")}</b> · <a href="${esc(scrData.url)}" target="_blank" rel="noopener">open on screener.in</a>${scrData.query ? ` · <span title="Screen query">${esc(scrData.query)}</span>` : ""}</div>
+      <div class="table-wrap" style="max-height:560px;overflow:auto"><table>
+      <thead><tr><th>Stock</th><th>Live price ₹</th><th>Today</th><th>Day range ₹</th><th>Mkt cap ₹ Cr</th><th>P/E</th>${has("salesGrowth") ? "<th>Sales growth</th>" : ""}${has("profitGrowth") ? "<th>Profit growth</th>" : ""}${has("qtrSalesVar") ? "<th>Qtr sales YoY</th>" : ""}${has("qtrProfitVar") ? "<th>Qtr profit YoY</th>" : ""}${has("roce") ? "<th>ROCE</th>" : ""}${extra.map((c) => `<th>${esc(c.label)}</th>`).join("")}</tr></thead>
+      <tbody>${rows.length ? rows.map((x) => {
+        const v = x.values, fl = scrFlash[x.code];
+        return `<tr>
+          <td><strong><a href="${esc(x.url)}" target="_blank" rel="noopener" style="color:inherit">${esc(x.symbol || x.bse || x.code)}</a></strong>${x.exchange === "BSE" ? ' <span class="chip">BSE</span>' : ""}<div class="name">${esc(x.name)}</div>${x.symbol ? chartLinks(x.symbol, "1d", "") : ""}</td>
+          <td class="num ${fl ? "flash" : ""}"><span class="ltp ${fl || ""}">${fmt(x.ltp)}</span>${x.live ? "" : '<div class="sm">screener.in price</div>'}</td>
+          <td class="num ${x.chg >= 0 ? "up" : "down"}">${x.chg == null ? "—" : `${x.chg >= 0 ? "▲" : "▼"} ${fmt(Math.abs(x.chg))}%`}</td>
+          <td class="num sm">${x.dayLow != null ? `${fmt(x.dayLow)} – ${fmt(x.dayHigh)}` : "—"}</td>
+          <td class="num">${scrNum(v.mcap)}</td><td class="num">${scrNum(v.pe)}</td>
+          ${has("salesGrowth") ? `<td class="num up">${scrNum(v.salesGrowth, "%")}</td>` : ""}${has("profitGrowth") ? `<td class="num up">${scrNum(v.profitGrowth, "%")}</td>` : ""}
+          ${has("qtrSalesVar") ? `<td class="num">${scrNum(v.qtrSalesVar, "%")}</td>` : ""}${has("qtrProfitVar") ? `<td class="num">${scrNum(v.qtrProfitVar, "%")}</td>` : ""}
+          ${has("roce") ? `<td class="num">${scrNum(v.roce, "%")}</td>` : ""}${extra.map((c) => `<td class="num">${scrNum(v[c.key])}</td>`).join("")}</tr>`;
+      }).join("") : `<tr><td colspan="12" class="empty">No stocks pass this screen right now.</td></tr>`}</tbody></table></div>`;
+    renderScrLive();
+  }
+  function renderScrLive() {
+    const el = document.getElementById("scrLive");
+    if (!el || !scrData) return;
+    const t = scrData.asOf ? new Date(scrData.asOf).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: "Asia/Kolkata" }) + " IST" : "—";
+    el.innerHTML = marketOpen()
+      ? `<span class="pill open">LIVE</span> prices as of <b>${t}</b> · next update in ${Math.max(0, SCR_REFRESH - Math.round((Date.now() - scrAt) / 1000))}s`
+      : `<span class="pill">MARKET CLOSED</span> last prices as of <b>${t}</b>`;
+  }
+  setInterval(() => {
+    renderScrLive();
+    if (document.hidden || !scrData || !marketOpen()) return;
+    // The scanner's Screener column needs the list even when the panel is closed (refresh it slower then).
+    const every = document.getElementById("scrBox").open ? SCR_REFRESH : 120;
+    if (Date.now() - scrAt >= every * 1000) loadScreener(true);
+  }, 1000);
+  loadScreener();
 </script>
 </body>
 </html>
