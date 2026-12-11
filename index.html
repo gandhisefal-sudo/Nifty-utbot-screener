@@ -361,6 +361,9 @@
       <button onclick="mtfAddList('next50')" title="Add the Nifty Next 50 stocks (Nifty 100 minus Nifty 50)">+ Next 50</button>
       <button onclick="mtfClear()" title="Empty the watchlist">Clear</button>
       <span>Timeframes <span class="mtf-tfs" id="mtfTfs"></span></span>
+      <label title="Must equal the Key Value in your TradingView UT Bot Alerts indicator. TradingView's default is 1. Different values give different signals.">UT Key <input type="number" id="mtfKey" value="1" step="0.5" min="0.1" max="10" style="width:58px" onchange="saveMtf(true)" /></label>
+      <label title="Must equal the ATR Period in your TradingView UT Bot Alerts indicator. TradingView's default is 10.">UT ATR <input type="number" id="mtfAtr" value="10" min="1" max="100" style="width:58px" onchange="saveMtf(true)" /></label>
+      <button onclick="mtfSwing()" title="Swing setup: 4h first, then 1 day, on closed candles only (signals that no longer change, like TradingView alerts set to Once Per Bar Close)">🧭 Swing: 4h + 1d</button>
       <label title="[IMBA] ALGO 'Sensitive' input, as on TradingView. The channel looks back sensitivity × 10 candles (18 → 180). Lower = more signals. The IMBA manual suggests 17–26 on 5m and 5–10 on 15m.">IMBA sensitivity <input type="number" id="mtfSens" value="18" min="1" max="50" step="1" style="width:64px" onchange="saveMtf(true)" /></label>
       <label title="Live: uses the candle that is still forming, so a signal shows the moment it happens (it can disappear if the candle closes back). Untick to use closed candles only, like a TradingView alert set to 'Once Per Bar Close'."><input type="checkbox" id="mtfLive" checked onchange="saveMtf(true)" /> Live (forming candle)</label>
       <label>Alert on <select id="mtfAlertOn" onchange="saveMtf()">
@@ -377,8 +380,8 @@
     </div>
     <div class="mtf-log" id="mtfLog"></div>
     <div id="mtfOut"><div class="sm">Open this panel to load multi-timeframe signals.</div></div>
-    <div class="sm" style="margin-top:8px;line-height:1.6"><b>How it works:</b> each cell shows the current <b>UT Bot</b> side (with the Key Value and ATR Period set in the scanner above) and the current <b>[IMBA] ALGO</b> side for that timeframe, with how many candles ago it flipped. A yellow outline means it flipped on the latest candle or the one before. <b>[IMBA] ALGO</b> draws a Fibonacci channel from the highest high and lowest low of the last <i>sensitivity × 10</i> candles: it turns <b class="up">BUY</b> when a candle closes at or above the 0.236 level (near the top of the channel, above the 0.5 trend line) and <b class="down">SELL</b> when it closes at or below the 0.786 level. <b>Bias</b> counts how many of the selected timeframes have UT Bot on each side. Alerts fire only for signals that are new since the page loaded.
-      With <b>Live</b> on, signals come from the forming candle and can repaint before it closes. Untick it for closed-candle signals only. Prices come from Yahoo Finance and can lag the exchange by up to a minute, so values may differ slightly from your TradingView chart. This is a rule-based tool, not investment advice.</div>
+    <div class="sm" style="margin-top:8px;line-height:1.6"><b>How it works:</b> each cell shows the current <b>UT Bot</b> side (with the <b>UT Key</b> and <b>UT ATR</b> set in this panel: they must equal the inputs of your TradingView UT Bot indicator, whose defaults are 1 and 10, or the signals won't match) and the current <b>[IMBA] ALGO</b> side for that timeframe, with how many candles ago it flipped. A yellow outline means it flipped on the latest candle or the one before. <b>[IMBA] ALGO</b> draws a Fibonacci channel from the highest high and lowest low of the last <i>sensitivity × 10</i> candles: it turns <b class="up">BUY</b> when a candle closes at or above the 0.236 level (near the top of the channel, above the 0.5 trend line) and <b class="down">SELL</b> when it closes at or below the 0.786 level. <b>Bias</b> counts how many of the selected timeframes have UT Bot on each side. Alerts fire only for signals that are new since the page loaded.
+      Also match the <b>IMBA sensitivity</b> to your TradingView IMBA input. 4h candles are built like TradingView's for NSE: 09:15–13:15 and 13:15–15:30. <b>🧭 Swing</b> selects 4h and 1d on closed candles only. With <b>Live</b> on, signals come from the forming candle and can repaint before it closes; those are marked <b>forming ⚠</b>. Untick it for closed-candle signals only. Prices come from Yahoo Finance and can lag the exchange by up to a minute, so values may differ slightly from your TradingView chart. This is a rule-based tool, not investment advice.</div>
   </details>
 
   <details class="newsbox" id="otBox" open ontoggle="if (this.open && !otData) loadOt()">
@@ -1907,6 +1910,8 @@
     const saved = JSON.parse(localStorage.getItem("mtfSignals") || "{}");
     document.getElementById("mtfSyms").value = saved.syms || "NIFTY,BANKNIFTY,RELIANCE,HDFCBANK,ICICIBANK,INFY";
     if (saved.sens) document.getElementById("mtfSens").value = saved.sens;
+    if (saved.key) document.getElementById("mtfKey").value = saved.key;
+    if (saved.atr) document.getElementById("mtfAtr").value = saved.atr;
     if (saved.alertOn) document.getElementById("mtfAlertOn").value = saved.alertOn;
     if (saved.live === false) document.getElementById("mtfLive").checked = false;
     if (saved.auto === false) document.getElementById("mtfAuto").checked = false;
@@ -1923,6 +1928,7 @@
   function saveMtf(reload) {
     localStorage.setItem("mtfSignals", JSON.stringify({
       syms: document.getElementById("mtfSyms").value, tfs: mtfTfs(), sens: document.getElementById("mtfSens").value,
+      key: document.getElementById("mtfKey").value, atr: document.getElementById("mtfAtr").value,
       alertOn: document.getElementById("mtfAlertOn").value, live: document.getElementById("mtfLive").checked,
       auto: document.getElementById("mtfAuto").checked, alert: document.getElementById("mtfAlert").checked,
     }));
@@ -1932,6 +1938,11 @@
     const had = mtfSymbols(), all = [...new Set([...had, ...list.split(",").map((x) => x.trim().toUpperCase()).filter(Boolean)])];
     if (all.length > MTF_MAX) alert(`The watchlist holds up to ${MTF_MAX} symbols, so only the first ${MTF_MAX} are kept. Remove some to add more.`);
     document.getElementById("mtfSyms").value = all.slice(0, MTF_MAX).join(",");
+    saveMtf(true);
+  }
+  function mtfSwing() {
+    document.querySelectorAll("#mtfTfs input").forEach((x) => { x.checked = x.value === "4h" || x.value === "1d"; });
+    document.getElementById("mtfLive").checked = false;
     saveMtf(true);
   }
   function mtfClear() { document.getElementById("mtfSyms").value = ""; saveMtf(true); }
@@ -1997,7 +2008,7 @@
     if (!syms.length || !tfs.length) { out.innerHTML = `<div class="sm">Add at least one symbol and pick at least one timeframe.</div>`; return; }
     mtfLoading = true;
     if (!mtfData) out.innerHTML = `<div class="sm">Checking ${syms.length} symbols on ${tfs.join(", ")}…</div>`;
-    const base = new URLSearchParams({ tfs: tfs.join(","), sens: document.getElementById("mtfSens").value, keyValue: document.getElementById("keyValue").value, atrPeriod: document.getElementById("atrPeriod").value });
+    const base = new URLSearchParams({ tfs: tfs.join(","), sens: document.getElementById("mtfSens").value, keyValue: document.getElementById("mtfKey").value, atrPeriod: document.getElementById("mtfAtr").value });
     if (document.getElementById("mtfLive").checked) base.set("live", "1");
     const per = tfs.length > 4 ? 3 : 5, batches = [];
     for (let i = 0; i < syms.length; i += per) batches.push(syms.slice(i, i + per));
@@ -2052,11 +2063,13 @@
     }
   }
 
-  function mtfCell(x, label) {
+  function mtfCell(x, label, forming) {
     if (!x || x.error || !x.side) return `<span class="sig none" title="${esc(x?.error || "No signal yet")}">${label} —</span>`;
-    const age = x.barsAgo == null ? "" : x.barsAgo === 0 ? "now" : `${x.barsAgo} ago`;
+    // A flip on the candle that is still forming can still disappear before the candle closes.
+    const tent = forming && x.barsAgo === 0;
+    const age = x.barsAgo == null ? "" : tent ? "forming ⚠" : x.barsAgo === 0 ? "now" : `${x.barsAgo} ago`;
     const tip = label === "IMBA" ? `Trend line ₹${fmt(x.trend)} · 0.236 ₹${fmt(x.fib236)} · 0.786 ₹${fmt(x.fib786)}` : `Trailing stop ₹${fmt(x.stop)}`;
-    return `<span class="sig ${x.side}${x.barsAgo != null && x.barsAgo <= 1 ? " fresh" : ""}" title="${esc(tip)}${x.time ? " · flipped " + esc(ist(x.time, true)) : ""}">${label} ${x.side} <small>${age}</small></span>`;
+    return `<span class="sig ${x.side}${x.barsAgo != null && x.barsAgo <= 1 ? " fresh" : ""}" title="${esc(tip)}${x.time ? " · flipped " + esc(ist(x.time, true)) : ""}${tent ? " · on the candle still forming: not confirmed until it closes, can still disappear" : ""}">${label} ${x.side} <small>${age}</small></span>`;
   }
 
   function renderMtf() {
@@ -2072,7 +2085,7 @@
       const chg = q.changePct == null ? "" : `<div class="sm ${q.changePct >= 0 ? "up" : "down"}">${q.changePct >= 0 ? "+" : ""}${q.changePct.toFixed(2)}%</div>`;
       const biasTxt = bias.aligned ? `<span class="mtf-bias ${bias.aligned === "BUY" ? "up" : "down"}">ALL ${bias.aligned}</span>` : `<span class="up">${bias.b}↑</span> / <span class="down">${bias.s}↓</span>`;
       return `<tr><td><b>${esc(sym)}</b>${mtfName(sym) ? `<div class="name" title="${esc(mtfName(sym))}">${esc(mtfName(sym))}</div>` : ""}${chartLinks(sym, tfs[0])}</td><td>₹${fmt(q.ltp)}${chg}</td>
-        ${tfs.map((t) => { const c = row.tf?.[t]; return `<td class="c">${c?.error ? `<span class="sm">${esc(c.error)}</span>` : `${mtfCell(c?.ut, "UT")}<br>${mtfCell(c?.imba, "IMBA")}`}</td>`; }).join("")}
+        ${tfs.map((t) => { const c = row.tf?.[t]; return `<td class="c">${c?.error ? `<span class="sm">${esc(c.error)}</span>` : `${mtfCell(c?.ut, "UT", c?.forming)}<br>${mtfCell(c?.imba, "IMBA", c?.forming)}`}</td>`; }).join("")}
         <td class="c">${biasTxt}</td></tr>`;
     }).join("");
     document.getElementById("mtfOut").innerHTML = `<div class="table-wrap" style="max-height:640px;overflow:auto"><table class="mtf">
