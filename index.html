@@ -351,9 +351,15 @@
   <details class="newsbox" id="mtfBox" open ontoggle="if (this.open && !mtfData) loadMtf()">
     <summary>🚦 Multi-timeframe signals: live UT Bot + [IMBA] ALGO buy / sell alerts <span class="sm" id="mtfMeta"></span></summary>
     <div class="newsbar">
-      <label title="Comma-separated NSE symbols or F&amp;O indices (NIFTY, BANKNIFTY, FINNIFTY, MIDCPNIFTY), up to 50.">Watchlist <input id="mtfSyms" style="width:320px" onchange="saveMtf(true)" /></label>
+      <label title="Type a company name or NSE symbol: any stock listed on NSE, or an F&amp;O index. Pick it from the list (or press Enter) to add it to the watchlist.">Add stock
+        <span class="ac"><input type="text" id="mtfFind" style="width:230px" placeholder="Company name or symbol, e.g. Suzlon" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="mtfFindList" aria-expanded="false"
+          onfocus="loadSymbolList()" oninput="mtfSuggest()" onkeydown="mtfFindKey(event)" onblur="setTimeout(mtfHideSuggest, 150)" />
+          <div class="ac-list" id="mtfFindList" role="listbox" hidden></div></span></label>
+      <label title="Comma-separated NSE symbols or F&amp;O indices (NIFTY, BANKNIFTY, FINNIFTY, MIDCPNIFTY), up to 100. Any NSE stock works.">Watchlist <input id="mtfSyms" style="width:320px" onchange="saveMtf(true)" /></label>
       <button onclick="mtfAdd('NIFTY,BANKNIFTY,FINNIFTY,MIDCPNIFTY')">+ Indices</button>
-      <button onclick="mtfAddNifty50()" title="Add all 50 Nifty stocks (takes a little longer to refresh)">+ Nifty 50</button>
+      <button onclick="mtfAddList('nifty50')" title="Add all 50 Nifty stocks (takes a little longer to refresh)">+ Nifty 50</button>
+      <button onclick="mtfAddList('next50')" title="Add the Nifty Next 50 stocks (Nifty 100 minus Nifty 50)">+ Next 50</button>
+      <button onclick="mtfClear()" title="Empty the watchlist">Clear</button>
       <span>Timeframes <span class="mtf-tfs" id="mtfTfs"></span></span>
       <label title="[IMBA] ALGO 'Sensitive' input, as on TradingView. The channel looks back sensitivity × 10 candles (18 → 180). Lower = more signals. The IMBA manual suggests 17–26 on 5m and 5–10 on 15m.">IMBA sensitivity <input type="number" id="mtfSens" value="18" min="1" max="50" step="1" style="width:64px" onchange="saveMtf(true)" /></label>
       <label title="Live: uses the candle that is still forming, so a signal shows the moment it happens (it can disappear if the candle closes back). Untick to use closed candles only, like a TradingView alert set to 'Once Per Bar Close'."><input type="checkbox" id="mtfLive" checked onchange="saveMtf(true)" /> Live (forming candle)</label>
@@ -1008,6 +1014,7 @@
       Object.values(names).forEach((x) => { if (x?.symbol && !map.has(x.symbol)) map.set(x.symbol, x); });
       symbolList = [...map.values()].map((x) => ({ ...x, s: x.symbol.toLowerCase(), n: acNorm(x.name) }));
       if (document.activeElement?.id === "checkSym") suggestSymbols();
+      if (document.activeElement?.id === "mtfFind") mtfSuggest();
     }).catch(() => { symbolListPromise = null; });
   }
   function findSymbols(q, limit = 10) {
@@ -1893,7 +1900,7 @@
   }
 
   // ---- Multi-timeframe signals: UT Bot + [IMBA] ALGO ----
-  const MTF_TFS = ["1m", "3m", "5m", "15m", "30m", "1h", "4h", "1d"];
+  const MTF_TFS = ["1m", "3m", "5m", "15m", "30m", "1h", "4h", "1d"], MTF_MAX = 100;
   let mtfData = null, mtfLoading = false, mtfSeeded = false;
   const mtfPrev = new Map();
   (function initMtf() {
@@ -1907,9 +1914,11 @@
     const on = new Set(saved.tfs || ["5m", "15m", "1h"]);
     document.getElementById("mtfTfs").innerHTML = MTF_TFS.map((t) => `<label><input type="checkbox" value="${t}" ${on.has(t) ? "checked" : ""} onchange="saveMtf(true)" />${t}</label>`).join("");
     if (document.getElementById("mtfBox").open) setTimeout(loadMtf, 300);
+    // Company names for the watchlist rows; re-draw once the NSE list arrives.
+    setTimeout(() => loadSymbolList()?.then(() => mtfData && renderMtf()), 500);
     setInterval(() => { if (document.getElementById("mtfAuto").checked && marketOpen()) loadMtf(); }, 30000);
   })();
-  const mtfSymbols = () => [...new Set(document.getElementById("mtfSyms").value.toUpperCase().split(/[\s,]+/).filter((x) => /^[A-Z0-9&\-]{1,20}$/.test(x)))].slice(0, 50);
+  const mtfSymbols = () => [...new Set(document.getElementById("mtfSyms").value.toUpperCase().split(/[\s,]+/).filter((x) => /^[A-Z0-9&\-]{1,20}$/.test(x)))].slice(0, MTF_MAX);
   const mtfTfs = () => [...document.querySelectorAll("#mtfTfs input:checked")].map((x) => x.value);
   function saveMtf(reload) {
     localStorage.setItem("mtfSignals", JSON.stringify({
@@ -1920,12 +1929,66 @@
     if (reload) { mtfSeeded = false; mtfPrev.clear(); mtfData = null; loadMtf(); }
   }
   function mtfAdd(list) {
-    document.getElementById("mtfSyms").value = [...new Set([...mtfSymbols(), ...list.split(",")])].slice(0, 50).join(",");
+    const had = mtfSymbols(), all = [...new Set([...had, ...list.split(",").map((x) => x.trim().toUpperCase()).filter(Boolean)])];
+    if (all.length > MTF_MAX) alert(`The watchlist holds up to ${MTF_MAX} symbols, so only the first ${MTF_MAX} are kept. Remove some to add more.`);
+    document.getElementById("mtfSyms").value = all.slice(0, MTF_MAX).join(",");
     saveMtf(true);
   }
-  async function mtfAddNifty50() {
-    try { const r = await (await fetch("/api/universe?index=nifty50")).json(); mtfAdd(r.stocks.map((s) => s.symbol).join(",")); }
-    catch { alert("Couldn't load the Nifty 50 list. Try again in a minute."); }
+  function mtfClear() { document.getElementById("mtfSyms").value = ""; saveMtf(true); }
+  async function mtfAddList(which) {
+    try {
+      const get = async (i) => (await (await fetch(`/api/universe?index=${i}`)).json()).stocks.map((s) => s.symbol);
+      if (which === "next50") { const [a, b] = await Promise.all([get("nifty100"), get("nifty50")]); const n50 = new Set(b); mtfAdd(a.filter((x) => !n50.has(x)).join(",")); }
+      else mtfAdd((await get(which)).join(","));
+    } catch { alert("Couldn't load that stock list. Try again in a minute."); }
+  }
+  // "Add stock" search: every NSE equity by company name or symbol, plus the F&O indices.
+  const MTF_INDICES = [["NIFTY", "Nifty 50 index"], ["BANKNIFTY", "Nifty Bank index"], ["FINNIFTY", "Nifty Financial Services index"], ["MIDCPNIFTY", "Nifty Midcap Select index"]];
+  let mtfAc = [], mtfAcI = -1;
+  let mtfNames = null;
+  function mtfName(sym) {
+    const ix = MTF_INDICES.find((x) => x[0] === sym);
+    if (ix) return ix[1];
+    if (!mtfNames && symbolList) mtfNames = new Map(symbolList.map((x) => [x.symbol, x.name]));
+    return names[sym]?.name || mtfNames?.get(sym) || "";
+  }
+  function mtfSuggest() {
+    const input = document.getElementById("mtfFind"), list = document.getElementById("mtfFindList"), q = input.value.trim();
+    if (!q) return mtfHideSuggest();
+    if (!symbolList) { list.innerHTML = `<div class="ac-item"><span>Loading the NSE stock list…</span></div>`; list.hidden = false; return; }
+    const ql = q.toLowerCase();
+    const idx = MTF_INDICES.filter(([sym, n]) => sym.toLowerCase().startsWith(ql) || n.toLowerCase().includes(ql)).map(([symbol, name]) => ({ symbol, name }));
+    mtfAc = [...idx, ...findSymbols(q, 12)].slice(0, 12); mtfAcI = mtfAc.length ? 0 : -1;
+    const inList = new Set(mtfSymbols());
+    list.innerHTML = mtfAc.length
+      ? mtfAc.map((x, i) => `<div class="ac-item ${i === mtfAcI ? "on" : ""}" role="option" onmousedown="event.preventDefault();mtfPick(${i})"><b>${highlight(x.symbol, q)}</b><span>${highlight(x.name || "", q)}${inList.has(x.symbol) ? " · already added" : ""}</span></div>`).join("")
+      : `<div class="ac-item"><span>No NSE stock matches "${esc(q)}"</span></div>`;
+    list.hidden = false; input.setAttribute("aria-expanded", "true");
+  }
+  function mtfHideSuggest() {
+    document.getElementById("mtfFindList").hidden = true;
+    document.getElementById("mtfFind").setAttribute("aria-expanded", "false");
+    mtfAcI = -1;
+  }
+  function mtfPick(i) {
+    const x = mtfAc[i]; if (!x) return;
+    names[x.symbol] = names[x.symbol] || { symbol: x.symbol, name: x.name };
+    document.getElementById("mtfFind").value = "";
+    mtfHideSuggest();
+    if (!mtfSymbols().includes(x.symbol)) mtfAdd(x.symbol);
+  }
+  function mtfFindKey(e) {
+    const list = document.getElementById("mtfFindList"), open = !list.hidden && mtfAc.length;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      if (!open) return mtfSuggest();
+      e.preventDefault();
+      mtfAcI = (mtfAcI + (e.key === "ArrowDown" ? 1 : -1) + mtfAc.length) % mtfAc.length;
+      [...list.children].forEach((el, i) => el.classList.toggle("on", i === mtfAcI));
+      list.children[mtfAcI]?.scrollIntoView({ block: "nearest" });
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      if (open && mtfAcI >= 0) mtfPick(mtfAcI);
+    } else if (e.key === "Escape") mtfHideSuggest();
   }
 
   async function loadMtf() {
@@ -2008,7 +2071,7 @@
       const q = row.quote || {};
       const chg = q.changePct == null ? "" : `<div class="sm ${q.changePct >= 0 ? "up" : "down"}">${q.changePct >= 0 ? "+" : ""}${q.changePct.toFixed(2)}%</div>`;
       const biasTxt = bias.aligned ? `<span class="mtf-bias ${bias.aligned === "BUY" ? "up" : "down"}">ALL ${bias.aligned}</span>` : `<span class="up">${bias.b}↑</span> / <span class="down">${bias.s}↓</span>`;
-      return `<tr><td><b>${esc(sym)}</b>${chartLinks(sym, tfs[0])}</td><td>₹${fmt(q.ltp)}${chg}</td>
+      return `<tr><td><b>${esc(sym)}</b>${mtfName(sym) ? `<div class="name" title="${esc(mtfName(sym))}">${esc(mtfName(sym))}</div>` : ""}${chartLinks(sym, tfs[0])}</td><td>₹${fmt(q.ltp)}${chg}</td>
         ${tfs.map((t) => { const c = row.tf?.[t]; return `<td class="c">${c?.error ? `<span class="sm">${esc(c.error)}</span>` : `${mtfCell(c?.ut, "UT")}<br>${mtfCell(c?.imba, "IMBA")}`}</td>`; }).join("")}
         <td class="c">${biasTxt}</td></tr>`;
     }).join("");
